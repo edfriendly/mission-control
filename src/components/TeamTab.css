@@ -1,0 +1,240 @@
+.team-tab {
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+}
+
+.team-stats {
+  display: flex;
+  gap: 24px;
+  padding: 12px 20px;
+}
+
+.stat {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.org-chart {
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+}
+
+.org-section {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.section-title {
+  font-size: 18px;
+  font-weight: 600;
+  opacity: 0.9;
+}
+
+.team-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 16px;
+}
+
+.member-card {
+  display: flex;
+  gap: 16px;
+  padding: 20px;
+  position: relative;
+}
+
+.member-avatar {
+  font-size: 48px;
+  width: 64px;
+  height: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 12px;
+  flex-shrink: 0;
+}
+
+.member-info {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.member-info h4 {
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.member-role {
+  font-size: 14px;
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.member-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.member-status .status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.member-status span {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.placeholder-badge {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  padding: 4px 12px;
+  background: rgba(107, 114, 128, 0.3);
+  border: 1px solid rgba(107, 114, 128, 0.5);
+  border-radius: 12px;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.team-hierarchy {
+  padding: 32px;
+}
+
+.team-hierarchy h3 {
+  font-size: 20px;
+  font-weight: 600;
+  margin-bottom: 32px;
+  text-align: center;
+}
+
+.hierarchy-diagram {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+}
+
+.hierarchy-level {
+  display: flex;
+  gap: 32px;
+  justify-content: center;
+  align-items: center;
+  z-index: 1;
+}
+
+.hierarchy-level.agents {
+  gap: 24px;
+}
+
+.hierarchy-node {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 24px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 2px solid rgba(255, 255, 255, 0.2);
+  border-radius: 12px;
+  min-width: 200px;
+}
+
+.hierarchy-node.primary {
+  background: rgba(139, 92, 246, 0.2);
+  border-color: var(--purple-primary);
+}
+
+.hierarchy-node.placeholder {
+  opacity: 0.6;
+  border-style: dashed;
+}
+
+.node-avatar {
+  font-size: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.node-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.node-info strong {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.node-info span {
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.hierarchy-connector {
+  width: 2px;
+  height: 40px;
+  background: rgba(255, 255, 255, 0.3);
+  margin: -1px 0;
+}
+
+.hierarchy-connector.multi {
+  width: 200px;
+  height: 40px;
+  background: none;
+  position: relative;
+}
+
+.hierarchy-connector.multi::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 2px;
+  height: 20px;
+  background: rgba(255, 255, 255, 0.3);
+  transform: translateX(-50%);
+}
+
+.hierarchy-connector.multi::after {
+  content: '';
+  position: absolute;
+  top: 20px;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: rgba(255, 255, 255, 0.3);
+}
+
+@media (max-width: 768px) {
+  .team-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .hierarchy-level {
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .hierarchy-connector.multi {
+    width: 2px;
+    height: 80px;
+  }
+
+  .hierarchy-connector.multi::after {
+    display: none;
+  }
+}
