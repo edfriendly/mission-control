@@ -26,6 +26,63 @@
   border-color: rgba(255, 255, 255, 0.3);
 }
 
+/* ── Source filter tabs ── */
+.source-filter-tabs {
+  display: flex;
+  gap: 8px;
+}
+
+.source-tab {
+  padding: 8px 18px;
+  background: rgba(255, 255, 255, 0.07);
+  color: rgba(255, 255, 255, 0.65);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 20px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  backdrop-filter: blur(8px);
+}
+
+.source-tab:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: white;
+}
+
+.source-tab--active {
+  background: rgba(139, 92, 246, 0.25);
+  border-color: rgba(139, 92, 246, 0.5);
+  color: white;
+}
+
+/* ── Source badges ── */
+.source-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 10px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  backdrop-filter: blur(6px);
+  white-space: nowrap;
+}
+
+.source-badge--clio {
+  background: rgba(139, 92, 246, 0.2);
+  border: 1px solid rgba(139, 92, 246, 0.4);
+  color: rgba(196, 164, 255, 1);
+}
+
+.source-badge--claude {
+  background: rgba(59, 130, 246, 0.2);
+  border: 1px solid rgba(59, 130, 246, 0.4);
+  color: rgba(147, 197, 253, 1);
+}
+
+/* ── Search bar ── */
 .search-bar {
   display: flex;
   align-items: center;
@@ -46,6 +103,13 @@
   color: rgba(255, 255, 255, 0.5);
 }
 
+.search-loading {
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.4);
+  letter-spacing: 2px;
+}
+
+/* ── Info banner ── */
 .memory-info {
   display: flex;
   gap: 16px;
@@ -72,6 +136,7 @@
   margin: 0;
 }
 
+/* ── Log list ── */
 .daily-logs {
   display: flex;
   flex-direction: column;
@@ -81,6 +146,10 @@
 .log-entry {
   padding: 0;
   overflow: hidden;
+}
+
+.log-entry--claude {
+  border-color: rgba(59, 130, 246, 0.2);
 }
 
 .log-header {
@@ -100,6 +169,7 @@
   display: flex;
   align-items: center;
   gap: 12px;
+  flex-wrap: wrap;
 }
 
 .date-primary {
@@ -113,6 +183,16 @@
   font-family: 'SF Mono', Monaco, monospace;
 }
 
+.project-label {
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.5);
+  font-family: 'SF Mono', Monaco, monospace;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 4px;
+  padding: 1px 8px;
+}
+
 .expand-btn {
   background: none;
   border: none;
@@ -124,12 +204,14 @@
   justify-content: center;
   border-radius: 4px;
   transition: background 0.2s ease;
+  flex-shrink: 0;
 }
 
 .expand-btn:hover {
   background: rgba(255, 255, 255, 0.1);
 }
 
+/* ── Log content ── */
 .log-content {
   padding: 0 20px 20px 20px;
   border-top: 1px solid rgba(255, 255, 255, 0.1);
@@ -149,6 +231,62 @@
   font-family: 'SF Mono', Monaco, 'Courier New', monospace;
 }
 
+.session-summary {
+  margin: 16px 0 12px 0;
+  font-size: 14px;
+  line-height: 1.6;
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.key-actions {
+  margin: 0;
+  padding: 0 0 0 20px;
+  list-style: disc;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.key-actions li {
+  font-size: 13px;
+  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.75);
+}
+
+.search-match {
+  margin: 12px 0 0 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: rgba(255, 255, 255, 0.8);
+  padding: 10px 14px;
+  background: rgba(0, 0, 0, 0.2);
+  border-radius: 6px;
+  border-left: 3px solid rgba(139, 92, 246, 0.5);
+}
+
+/* ── Empty state ── */
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 60px 24px;
+  gap: 12px;
+  text-align: center;
+}
+
+.empty-state p {
+  margin: 0;
+  font-size: 16px;
+  color: rgba(255, 255, 255, 0.6);
+}
+
+.empty-detail {
+  font-size: 13px !important;
+  color: rgba(255, 255, 255, 0.4) !important;
+}
+
+/* ── Footer ── */
 .memory-footer {
   padding: 24px;
 }
@@ -200,6 +338,7 @@
   transform: translateY(-2px);
 }
 
+/* ── Responsive ── */
 @media (max-width: 640px) {
   .header-actions {
     flex-direction: column;
@@ -212,5 +351,14 @@
 
   .date-secondary {
     display: none;
+  }
+
+  .source-filter-tabs {
+    flex-wrap: wrap;
+  }
+
+  .source-tab {
+    flex: 1;
+    text-align: center;
   }
 }

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Plus, Trash2, Edit2 } from 'lucide-react';
+import { Plus, Trash2, ChevronLeft, ChevronRight } from 'lucide-react';
 import './ProjectsTab.css';
 
 const statusColors = {
@@ -14,15 +14,39 @@ const statusLabels = {
   done: 'Done'
 };
 
+const claudeStatusMap = {
+  pending: 'todo',
+  in_progress: 'in-progress',
+  completed: 'done'
+};
+
+function toYMD(date) {
+  return date.toISOString().split('T')[0];
+}
+
+function formatDisplayDate(ymd) {
+  const [y, m, d] = ymd.split('-').map(Number);
+  const date = new Date(y, m - 1, d);
+  return date.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+}
+
 function ProjectsTab() {
   const [tasks, setTasks] = useState([]);
   const [projects, setProjects] = useState([]);
   const [newTask, setNewTask] = useState({ title: '', status: 'todo', project_id: null });
   const [showAddTask, setShowAddTask] = useState(false);
 
+  const [claudeDate, setClaudeDate] = useState(toYMD(new Date()));
+  const [claudeTasks, setClaudeTasks] = useState([]);
+  const [claudeLoading, setClaudeLoading] = useState(false);
+
   useEffect(() => {
     fetchData();
   }, []);
+
+  useEffect(() => {
+    fetchClaudeTasks(claudeDate);
+  }, [claudeDate]);
 
   const fetchData = async () => {
     try {
@@ -37,9 +61,22 @@ function ProjectsTab() {
     }
   };
 
+  const fetchClaudeTasks = async (date) => {
+    setClaudeLoading(true);
+    try {
+      const res = await fetch(`/api/claude/tasks?date=${date}`);
+      const data = await res.json();
+      setClaudeTasks(Array.isArray(data) ? data : []);
+    } catch (err) {
+      console.error('Failed to fetch Claude tasks:', err);
+      setClaudeTasks([]);
+    } finally {
+      setClaudeLoading(false);
+    }
+  };
+
   const addTask = async () => {
     if (!newTask.title.trim()) return;
-    
     try {
       await fetch('/api/tasks', {
         method: 'POST',
@@ -76,17 +113,16 @@ function ProjectsTab() {
     }
   };
 
-  const getTasksByStatus = (status) => {
-    return tasks.filter(t => t.status === status);
-  };
+  const getTasksByStatus = (status) => tasks.filter(t => t.status === status);
+
+  const getClaudeTasksByStatus = (status) =>
+    claudeTasks.filter(t => claudeStatusMap[t.status] === status);
 
   const handleDragStart = (e, task) => {
     e.dataTransfer.setData('taskId', task.id);
   };
 
-  const handleDragOver = (e) => {
-    e.preventDefault();
-  };
+  const handleDragOver = (e) => e.preventDefault();
 
   const handleDrop = (e, status) => {
     e.preventDefault();
@@ -94,10 +130,19 @@ function ProjectsTab() {
     updateTaskStatus(parseInt(taskId), status);
   };
 
+  const shiftDate = (days) => {
+    const [y, m, d] = claudeDate.split('-').map(Number);
+    const date = new Date(y, m - 1, d);
+    date.setDate(date.getDate() + days);
+    setClaudeDate(toYMD(date));
+  };
+
+  const isToday = claudeDate === toYMD(new Date());
+
   return (
     <div className="projects-tab">
       <div className="tab-header">
-        <h2>Projects & Tasks</h2>
+        <h2>Projects &amp; Tasks</h2>
         <button className="btn-primary" onClick={() => setShowAddTask(!showAddTask)}>
           <Plus size={18} />
           Add Task
@@ -185,6 +230,73 @@ function ProjectsTab() {
             </div>
           </div>
         ))}
+      </div>
+
+      {/* Claude Code Sessions separator */}
+      <div className="claude-section-separator" />
+
+      {/* Claude Code Sessions section */}
+      <div className="claude-section">
+        <div className="claude-section-header">
+          <div className="claude-section-title">
+            <span className="claude-icon">🤖</span>
+            <h2>Claude Code Sessions</h2>
+            {isToday && <span className="claude-today-badge">Today</span>}
+          </div>
+          <div className="claude-date-nav">
+            <button className="claude-nav-btn" onClick={() => shiftDate(-1)} title="Previous day">
+              <ChevronLeft size={16} />
+            </button>
+            <span className="claude-date-label">{formatDisplayDate(claudeDate)}</span>
+            <button
+              className="claude-nav-btn"
+              onClick={() => shiftDate(1)}
+              disabled={isToday}
+              title="Next day"
+            >
+              <ChevronRight size={16} />
+            </button>
+          </div>
+        </div>
+
+        <div className="claude-kanban-board">
+          {['todo', 'in-progress', 'done'].map(status => {
+            const colTasks = getClaudeTasksByStatus(status);
+            return (
+              <div key={status} className="kanban-column">
+                <div className="column-header">
+                  <div className="column-title">
+                    <div
+                      className="status-indicator"
+                      style={{ backgroundColor: statusColors[status] }}
+                    />
+                    <h3>{statusLabels[status]}</h3>
+                    <span className="count">{colTasks.length}</span>
+                  </div>
+                </div>
+                <div className="column-content">
+                  {claudeLoading ? (
+                    <div className="claude-empty">Loading...</div>
+                  ) : colTasks.length === 0 ? (
+                    <div className="claude-empty">No tasks for this session</div>
+                  ) : (
+                    colTasks.map(task => (
+                      <div key={task.id} className="task-card claude-task-card glass-card">
+                        <div className="task-header">
+                          <h4>{task.subject}</h4>
+                        </div>
+                        {task.description && (
+                          <p className="task-description">{task.description}</p>
+                        )}
+                        <div className="claude-source-badge">claude-code</div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
       </div>
     </div>
   );

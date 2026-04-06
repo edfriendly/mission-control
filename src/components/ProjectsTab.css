@@ -195,3 +195,158 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* ── Claude Code Sessions ─────────────────────────────────── */
+
+.claude-section-separator {
+  height: 1px;
+  background: linear-gradient(
+    to right,
+    transparent,
+    rgba(59, 130, 246, 0.3) 20%,
+    rgba(59, 130, 246, 0.3) 80%,
+    transparent
+  );
+  margin: 8px 0;
+}
+
+.claude-section {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.claude-section-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 16px 20px;
+  background: rgba(59, 130, 246, 0.08);
+  border: 1px solid rgba(59, 130, 246, 0.2);
+  border-radius: 12px;
+  backdrop-filter: blur(8px);
+}
+
+.claude-section-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.claude-icon {
+  font-size: 22px;
+  line-height: 1;
+}
+
+.claude-section-title h2 {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.4px;
+  color: rgba(147, 197, 253, 1);
+}
+
+.claude-today-badge {
+  padding: 3px 10px;
+  background: rgba(59, 130, 246, 0.25);
+  border: 1px solid rgba(59, 130, 246, 0.4);
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 600;
+  color: rgba(147, 197, 253, 0.9);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.claude-date-nav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.claude-nav-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  background: rgba(59, 130, 246, 0.15);
+  border: 1px solid rgba(59, 130, 246, 0.3);
+  border-radius: 8px;
+  color: rgba(147, 197, 253, 0.9);
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.claude-nav-btn:hover:not(:disabled) {
+  background: rgba(59, 130, 246, 0.28);
+  border-color: rgba(59, 130, 246, 0.5);
+}
+
+.claude-nav-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.claude-date-label {
+  font-size: 13px;
+  font-weight: 500;
+  color: rgba(191, 219, 254, 0.9);
+  min-width: 160px;
+  text-align: center;
+}
+
+.claude-kanban-board {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 24px;
+}
+
+.claude-task-card {
+  opacity: 0.82;
+  cursor: default !important;
+  user-select: text;
+}
+
+.claude-task-card:active {
+  cursor: default !important;
+}
+
+.claude-task-card .task-header h4 {
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.claude-source-badge {
+  display: inline-block;
+  margin-top: 6px;
+  padding: 3px 8px;
+  background: rgba(59, 130, 246, 0.18);
+  border: 1px solid rgba(59, 130, 246, 0.3);
+  border-radius: 5px;
+  font-size: 11px;
+  font-weight: 500;
+  color: rgba(147, 197, 253, 0.85);
+  letter-spacing: 0.3px;
+}
+
+.claude-empty {
+  padding: 20px 16px;
+  text-align: center;
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.35);
+  font-style: italic;
+  border: 1px dashed rgba(59, 130, 246, 0.2);
+  border-radius: 10px;
+}
+
+@media (max-width: 1024px) {
+  .claude-kanban-board {
+    grid-template-columns: 1fr;
+  }
+
+  .claude-section-header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}

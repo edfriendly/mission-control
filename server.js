@@ -23,7 +23,9 @@ let db = {
   tasks: [],
   teamMembers: [],
   usageLogs: [],
-  cronJobs: []
+  cronJobs: [],
+  claudeSessions: [],
+  claudeTasks: []
 };
 
 // Load or create database
@@ -97,6 +99,16 @@ app.get('/api/tasks', (req, res) => {
 
 app.post('/api/tasks', (req, res) => {
   const { project_id, title, status, description } = req.body;
+  const VALID_STATUSES = ['todo', 'in-progress', 'done'];
+  if (!title || typeof title !== 'string' || title.length > 500) {
+    return res.status(400).json({ error: 'Invalid title' });
+  }
+  if (status && !VALID_STATUSES.includes(status)) {
+    return res.status(400).json({ error: 'Invalid status' });
+  }
+  if (description && (typeof description !== 'string' || description.length > 2000)) {
+    return res.status(400).json({ error: 'Invalid description' });
+  }
   const newTask = {
     id: db.tasks.length > 0 ? Math.max(...db.tasks.map(t => t.id)) + 1 : 1,
     project_id: project_id ? parseInt(project_id) : null,
@@ -177,12 +189,6 @@ app.get('/api/memory/daily', (req, res) => {
   }
 });
 
-app.get('/api/memory/search', (req, res) => {
-  const { query } = req.query;
-  // Stub for now - would integrate with memory_search tool
-  res.json({ results: [], message: 'Memory search integration pending' });
-});
-
 app.get('/api/cron', (req, res) => {
   res.json(db.cronJobs.sort((a, b) => new Date(b.created_at) - new Date(a.created_at)));
 });
@@ -196,6 +202,125 @@ app.get('/api/stats', (req, res) => {
     team_members: db.teamMembers.length
   };
   res.json(stats);
+});
+
+// Claude Code Sessions
+app.post('/api/claude/sessions', (req, res) => {
+  const { date, timestamp, project, summary, key_actions, working_directory, duration_minutes } = req.body;
+  const session = {
+    id: Date.now(),
+    date: date || new Date().toISOString().split('T')[0],
+    timestamp: timestamp || new Date().toISOString(),
+    project: project || 'unknown',
+    summary: summary || '',
+    key_actions: key_actions || [],
+    working_directory: working_directory || '',
+    duration_minutes: duration_minutes || null,
+    source: 'claude-code',
+    created_at: new Date().toISOString()
+  };
+  if (!db.claudeSessions) db.claudeSessions = [];
+  db.claudeSessions.push(session);
+  saveDb();
+  res.json({ id: session.id });
+});
+
+app.get('/api/claude/sessions', (req, res) => {
+  if (!db.claudeSessions) db.claudeSessions = [];
+  const sessions = [...db.claudeSessions].sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+  res.json(sessions.slice(0, 100));
+});
+
+// Claude Code Tasks
+app.post('/api/claude/tasks', (req, res) => {
+  const { task_id, subject, description, status, session_date } = req.body;
+  if (!db.claudeTasks) db.claudeTasks = [];
+  
+  const existing = db.claudeTasks.find(t => t.task_id === task_id && t.session_date === session_date);
+  if (existing) {
+    existing.status = status || existing.status;
+    existing.subject = subject || existing.subject;
+    existing.updated_at = new Date().toISOString();
+    saveDb();
+    return res.json({ id: existing.id });
+  }
+  
+  const task = {
+    id: Date.now(),
+    task_id,
+    subject,
+    description: description || '',
+    status: status || 'pending',
+    session_date: session_date || new Date().toISOString().split('T')[0],
+    source: 'claude-code',
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString()
+  };
+  db.claudeTasks.push(task);
+  saveDb();
+  res.json({ id: task.id });
+});
+
+app.get('/api/claude/tasks', (req, res) => {
+  if (!db.claudeTasks) db.claudeTasks = [];
+  const { date } = req.query;
+  let tasks = [...db.claudeTasks];
+  if (date) tasks = tasks.filter(t => t.session_date === date);
+  res.json(tasks.sort((a, b) => new Date(b.created_at) - new Date(a.created_at)));
+});
+
+// Heartbeat endpoint
+app.post('/api/heartbeat', (req, res) => {
+  const { source, message, timestamp } = req.body;
+  if (!db.claudeSessions) db.claudeSessions = [];
+  console.log(`[Heartbeat] ${source}: ${message} at ${timestamp || new Date().toISOString()}`);
+  res.json({ ok: true, received_at: new Date().toISOString() });
+});
+
+// Real memory search
+app.get('/api/memory/search', (req, res) => {
+  const { query } = req.query;
+  if (query && (typeof query !== 'string' || query.length > 200)) {
+    return res.json({ results: [] });
+  }
+  if (!query) return res.json({ results: [] });
+  
+  const memoryDir = '/Users/cliosworld/.openclaw/workspace/memory';
+  const results = [];
+  
+  try {
+    if (fs.existsSync(memoryDir)) {
+      const files = fs.readdirSync(memoryDir)
+        .filter(f => f.match(/\d{4}-\d{2}-\d{2}\.md$/))
+        .sort().reverse();
+      
+      for (const file of files) {
+        const content = fs.readFileSync(join(memoryDir, file), 'utf8');
+        if (content.toLowerCase().includes(query.toLowerCase())) {
+          const lines = content.split('\n');
+          const matchingLines = lines
+            .map((line, i) => ({ line, lineNum: i + 1 }))
+            .filter(({ line }) => line.toLowerCase().includes(query.toLowerCase()))
+            .map(({ line, lineNum }) => ({ lineNum, text: line.trim() }));
+          results.push({ date: file.replace('.md', ''), source: 'clio', matches: matchingLines });
+        }
+      }
+    }
+    
+    // Also search Claude Code sessions
+    if (db.claudeSessions) {
+      for (const session of db.claudeSessions) {
+        const searchText = `${session.summary} ${(session.key_actions || []).join(' ')}`.toLowerCase();
+        if (searchText.includes(query.toLowerCase())) {
+          results.push({ date: session.date, source: 'claude-code', session_id: session.id, matches: [{ text: session.summary }] });
+        }
+      }
+    }
+  } catch (err) {
+    console.error('Memory search error:', err);
+  }
+  
+  res.json({ results: results.slice(0, 50) });
 });
 
 // Fallback to index.html for SPA
