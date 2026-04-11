@@ -441,10 +441,97 @@
   background: rgba(255, 255, 255, 0.25);
 }
 
+/* ── Generic agent cards ── */
+.team-agents-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.member-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding: 18px;
+  border-radius: 14px;
+}
+
+.member-avatar {
+  font-size: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.status-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 2px solid rgba(0, 0, 0, 0.5);
+  position: absolute;
+  bottom: 1px;
+  right: 1px;
+}
+
+.agent-card-expand {
+  background: none;
+  border: none;
+  color: rgba(255, 255, 255, 0.35);
+  font-size: 11px;
+  cursor: pointer;
+  padding: 8px 0 0;
+  text-align: left;
+  transition: color 0.2s;
+}
+
+.agent-card-expand:hover {
+  color: rgba(255, 255, 255, 0.6);
+}
+
+.agent-card-content {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.agent-doc-preview {
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.5);
+  white-space: pre-wrap;
+  word-break: break-word;
+  margin: 0;
+  font-family: inherit;
+  line-height: 1.5;
+}
+
+/* ── Additional tag colors ── */
+.tag--orange {
+  background: rgba(249, 115, 22, 0.15);
+  border: 1px solid rgba(249, 115, 22, 0.35);
+  color: rgba(253, 186, 116, 0.9);
+}
+
+.tag--teal {
+  background: rgba(20, 184, 166, 0.15);
+  border: 1px solid rgba(20, 184, 166, 0.35);
+  color: rgba(94, 234, 212, 0.9);
+}
+
+.tag--indigo {
+  background: rgba(99, 102, 241, 0.15);
+  border: 1px solid rgba(99, 102, 241, 0.35);
+  color: rgba(165, 180, 252, 0.9);
+}
+
 /* ── Responsive ── */
 @media (max-width: 900px) {
   .team-activity-grid {
     grid-template-columns: 1fr;
+  }
+
+  .team-agents-grid {
+    grid-template-columns: 1fr 1fr;
   }
 }
 

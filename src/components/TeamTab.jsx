@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Users, Activity, Clock, Cpu, Shield } from 'lucide-react';
+import { Users, Activity, Clock, Cpu } from 'lucide-react';
 import './TeamTab.css';
 
 const formatRelativeTime = (iso) => {
@@ -19,9 +19,20 @@ const formatShortDate = (iso) => {
   return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 };
 
+const COLOR_TAGS = {
+  purple: 'tag--purple',
+  blue: 'tag--blue',
+  green: 'tag--green',
+  orange: 'tag--orange',
+  gold: 'tag--gold',
+  teal: 'tag--teal',
+  indigo: 'tag--indigo',
+  gray: 'tag--gray',
+};
+
 // ─── Clio Card ───────────────────────────────────────────────────────────────
 
-function ClioCard({ member, activity }) {
+function ClioCard({ agent, activity }) {
   const sessions = activity?.recentSessions || [];
   const lastSession = sessions[0];
   const lastActive = activity?.lastActive;
@@ -30,12 +41,12 @@ function ClioCard({ member, activity }) {
     <div className="member-card-large glass-card">
       <div className="member-card-top">
         <div className="member-avatar-wrap">
-          <span className="member-avatar-lg">{member.avatar}</span>
+          <span className="member-avatar-lg">{agent.avatar}</span>
           <span className="status-dot-lg status-active" title="Active" />
         </div>
         <div className="member-info-main">
-          <h3>{member.name}</h3>
-          <p className="member-role">{member.role}</p>
+          <h3>{agent.name}</h3>
+          <p className="member-role">{agent.purpose}</p>
           <div className="member-tags">
             <span className="tag tag--purple">Persistent Agent</span>
             <span className="tag tag--green">OpenClaw</span>
@@ -49,7 +60,7 @@ function ClioCard({ member, activity }) {
         )}
       </div>
 
-      {lastSession && (
+      {lastSession ? (
         <div className="activity-section">
           <h4 className="activity-label">Last Session</h4>
           <div className="session-item">
@@ -57,14 +68,10 @@ function ClioCard({ member, activity }) {
               <span className="session-project">{lastSession.project || 'clio'}</span>
               <span className="session-date">{formatShortDate(lastSession.timestamp || lastSession.created_at)}</span>
             </div>
-            {lastSession.summary && (
-              <p className="session-summary-sm">{lastSession.summary}</p>
-            )}
+            {lastSession.summary && <p className="session-summary-sm">{lastSession.summary}</p>}
           </div>
         </div>
-      )}
-
-      {sessions.length === 0 && (
+      ) : (
         <div className="activity-empty">
           <Activity size={16} opacity={0.4} />
           <span>No recent sessions recorded</span>
@@ -76,7 +83,7 @@ function ClioCard({ member, activity }) {
 
 // ─── Dev Card ────────────────────────────────────────────────────────────────
 
-function DevCard({ member, activity }) {
+function DevCard({ agent, activity }) {
   const sessions = activity?.recentSessions || [];
   const tasks = activity?.inProgressTasks || [];
   const lastActive = activity?.lastActive;
@@ -85,12 +92,12 @@ function DevCard({ member, activity }) {
     <div className="member-card-large glass-card member-card-large--dev">
       <div className="member-card-top">
         <div className="member-avatar-wrap">
-          <span className="member-avatar-lg">{member.avatar}</span>
+          <span className="member-avatar-lg">{agent.avatar}</span>
           <span className={`status-dot-lg ${sessions.length > 0 ? 'status-active' : 'status-idle'}`} />
         </div>
         <div className="member-info-main">
-          <h3>{member.name}</h3>
-          <p className="member-role">{member.role}</p>
+          <h3>{agent.name}</h3>
+          <p className="member-role">{agent.purpose}</p>
           <div className="member-tags">
             <span className="tag tag--blue">Claude Code</span>
             <span className="tag tag--gray">claude-sonnet-4-6</span>
@@ -104,9 +111,9 @@ function DevCard({ member, activity }) {
         )}
       </div>
 
-      {tasks.length > 0 && (
-        <div className="activity-section">
-          <h4 className="activity-label">Currently Working On</h4>
+      <div className="activity-section">
+        <h4 className="activity-label">Currently Working On</h4>
+        {tasks.length > 0 ? (
           <div className="task-list">
             {tasks.slice(0, 4).map((t, i) => (
               <div key={i} className="task-item">
@@ -118,15 +125,10 @@ function DevCard({ member, activity }) {
               </div>
             ))}
           </div>
-        </div>
-      )}
-
-      {tasks.length === 0 && (
-        <div className="activity-section">
-          <h4 className="activity-label">Currently Working On</h4>
+        ) : (
           <p className="activity-none">No active tasks</p>
-        </div>
-      )}
+        )}
+      </div>
 
       {sessions.length > 0 && (
         <div className="activity-section">
@@ -150,17 +152,17 @@ function DevCard({ member, activity }) {
 
 // ─── Benji Card ──────────────────────────────────────────────────────────────
 
-function BenjiCard({ member, activity }) {
+function BenjiCard({ agent }) {
   return (
     <div className="member-card-large glass-card member-card-large--benji">
       <div className="member-card-top">
         <div className="member-avatar-wrap">
-          <span className="member-avatar-lg">{member.avatar}</span>
+          <span className="member-avatar-lg">{agent.avatar}</span>
           <span className="status-dot-lg status-active" />
         </div>
         <div className="member-info-main">
-          <h3>{member.name}</h3>
-          <p className="member-role">{member.role}</p>
+          <h3>{agent.name}</h3>
+          <p className="member-role">{agent.purpose}</p>
           <div className="member-tags">
             <span className="tag tag--gold">Human</span>
             <span className="tag tag--purple">Mission Lead</span>
@@ -175,46 +177,66 @@ function BenjiCard({ member, activity }) {
   );
 }
 
-// ─── Security Officer Card ───────────────────────────────────────────────────
+// ─── Generic Agent Card ───────────────────────────────────────────────────────
 
-function SecurityCard({ member }) {
+function AgentCard({ agent }) {
+  const [expanded, setExpanded] = useState(false);
+  const tagClass = COLOR_TAGS[agent.color] || 'tag--gray';
+
   return (
-    <div className="member-card-large glass-card member-card-large--placeholder">
-      <div className="placeholder-corner">Planned</div>
+    <div className="member-card glass-card">
       <div className="member-card-top">
         <div className="member-avatar-wrap">
-          <span className="member-avatar-lg" style={{ opacity: 0.5 }}>{member.avatar}</span>
-          <span className="status-dot-lg status-placeholder" />
+          <span className="member-avatar">{agent.avatar}</span>
+          <span className="status-dot status-active" title="Active" />
         </div>
         <div className="member-info-main">
-          <h3 style={{ opacity: 0.6 }}>{member.name}</h3>
-          <p className="member-role">{member.role}</p>
+          <h3>{agent.name}</h3>
+          <p className="member-role">{agent.purpose}</p>
           <div className="member-tags">
-            <span className="tag tag--gray">Coming Soon</span>
+            <span className={`tag ${tagClass}`}>Agent</span>
           </div>
         </div>
       </div>
-      <div className="activity-section placeholder-section">
-        <Shield size={24} opacity={0.25} />
-        <p className="activity-none">Security & compliance monitoring — planned for V2</p>
-      </div>
+      {agent.content && (
+        <button
+          className="agent-card-expand"
+          onClick={() => setExpanded(v => !v)}
+        >
+          {expanded ? 'Hide details ↑' : 'View details ↓'}
+        </button>
+      )}
+      {expanded && agent.content && (
+        <div className="agent-card-content">
+          <pre className="agent-doc-preview">{agent.content.slice(0, 600)}{agent.content.length > 600 ? '\n…' : ''}</pre>
+        </div>
+      )}
     </div>
   );
 }
 
 // ─── Main TeamTab ─────────────────────────────────────────────────────────────
 
+const CARD_ORDER = ['benji', 'clio', 'dev', 'brief', 'pace', 'cash', 'charger', 'yoda'];
+
 function TeamTab() {
-  const [team, setTeam] = useState([]);
+  const [agents, setAgents] = useState([]);
   const [activity, setActivity] = useState(null);
 
   useEffect(() => {
-    fetch('/api/team').then(r => r.json()).then(setTeam).catch(() => {});
+    fetch('/api/team/agents').then(r => r.json()).then(setAgents).catch(() => {});
     fetch('/api/team/activity').then(r => r.json()).then(setActivity).catch(() => {});
   }, []);
 
-  const getMember = (name) => team.find(m => m.name.toLowerCase() === name.toLowerCase()) || {};
-  const activeCount = team.filter(m => m.status === 'active').length;
+  const agentMap = Object.fromEntries(agents.map(a => [a.id, a]));
+
+  // Sort agents by preferred order, then any extras alphabetically
+  const ordered = [
+    ...CARD_ORDER.filter(id => agentMap[id]).map(id => agentMap[id]),
+    ...agents.filter(a => !CARD_ORDER.includes(a.id)).sort((a, b) => a.name.localeCompare(b.name)),
+  ];
+
+  const activeCount = agents.filter(a => a.status === 'active').length;
 
   return (
     <div className="team-tab">
@@ -223,7 +245,7 @@ function TeamTab() {
         <div className="team-stats glass-card">
           <div className="stat">
             <Users size={16} />
-            <span>{team.length} Members</span>
+            <span>{agents.length} Members</span>
           </div>
           <div className="stat">
             <Activity size={16} />
@@ -232,13 +254,23 @@ function TeamTab() {
         </div>
       </div>
 
+      {/* Featured cards — large with activity data */}
       <div className="team-activity-grid">
-        <ClioCard member={getMember('Clio')} activity={activity?.clio} />
-        <DevCard member={getMember('Dev')} activity={activity?.dev} />
-        <BenjiCard member={getMember('Benji')} activity={activity?.benji} />
-        <SecurityCard member={getMember('Security Officer')} />
+        {agentMap['clio'] && <ClioCard agent={agentMap['clio']} activity={activity?.clio} />}
+        {agentMap['dev'] && <DevCard agent={agentMap['dev']} activity={activity?.dev} />}
+        {agentMap['benji'] && <BenjiCard agent={agentMap['benji']} />}
       </div>
 
+      {/* All other agents */}
+      {ordered.filter(a => !['clio', 'dev', 'benji'].includes(a.id)).length > 0 && (
+        <div className="team-agents-grid">
+          {ordered.filter(a => !['clio', 'dev', 'benji'].includes(a.id)).map(agent => (
+            <AgentCard key={agent.id} agent={agent} />
+          ))}
+        </div>
+      )}
+
+      {/* Org chart */}
       <div className="team-hierarchy glass-card">
         <h3>Organizational Structure</h3>
         <div className="hierarchy-diagram">
@@ -257,26 +289,21 @@ function TeamTab() {
               <span className="node-avatar">🦋</span>
               <div className="node-info">
                 <strong>Clio</strong>
-                <span>AI Assistant</span>
+                <span>Chief of Staff</span>
               </div>
             </div>
           </div>
           <div className="hierarchy-connector multi"></div>
           <div className="hierarchy-level agents">
-            <div className="hierarchy-node">
-              <span className="node-avatar">⚙️</span>
-              <div className="node-info">
-                <strong>Dev</strong>
-                <span>Developer Agent</span>
+            {ordered.filter(a => !['benji', 'clio'].includes(a.id)).map(a => (
+              <div key={a.id} className="hierarchy-node">
+                <span className="node-avatar">{a.avatar}</span>
+                <div className="node-info">
+                  <strong>{a.name}</strong>
+                  <span>{a.id.charAt(0).toUpperCase() + a.id.slice(1)} Agent</span>
+                </div>
               </div>
-            </div>
-            <div className="hierarchy-node placeholder">
-              <span className="node-avatar">🛡️</span>
-              <div className="node-info">
-                <strong>Security Officer</strong>
-                <span>Planned</span>
-              </div>
-            </div>
+            ))}
           </div>
         </div>
       </div>

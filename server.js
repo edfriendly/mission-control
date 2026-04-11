@@ -555,16 +555,22 @@ app.get('/api/memory/search', (req, res) => {
   res.json({ results: results.slice(0, 50) });
 });
 
-// Workspace memory files
+// Workspace memory files — supports ?subdir= for subdirectories
 app.get('/api/memory/workspace', (req, res) => {
   try {
-    if (!fs.existsSync(workspaceDir)) return res.json([]);
-    const files = fs.readdirSync(workspaceDir)
-      .filter(f => f.endsWith('.md') && !f.includes('/'))
+    const subdir = req.query.subdir || '';
+    // Validate subdir: only allow safe relative paths
+    if (subdir && !/^[a-zA-Z0-9_.\-/]+$/.test(subdir)) {
+      return res.status(400).json({ error: 'Invalid subdir' });
+    }
+    const targetDir = subdir ? join(workspaceDir, subdir) : workspaceDir;
+    if (!fs.existsSync(targetDir)) return res.json([]);
+    const files = fs.readdirSync(targetDir)
+      .filter(f => f.endsWith('.md'))
       .map(f => {
-        const filePath = join(workspaceDir, f);
+        const filePath = join(targetDir, f);
         const stat = fs.statSync(filePath);
-        return { name: f, path: filePath, size: stat.size, modified: stat.mtime.toISOString() };
+        return { name: f, path: filePath, size: stat.size, modified: stat.mtime.toISOString(), subdir: subdir || null };
       });
     res.json(files);
   } catch (err) {
@@ -572,12 +578,71 @@ app.get('/api/memory/workspace', (req, res) => {
   }
 });
 
+// Agent definitions from docs
+const agentEmoji = { clio: '🦋', dev: '⚙️', brief: '📋', pace: '⏱️', cash: '💰', charger: '⚡', yoda: '🧙' };
+const agentColors = { clio: 'purple', dev: 'blue', brief: 'green', pace: 'orange', cash: 'gold', charger: 'teal', yoda: 'indigo' };
+
+function parseAgentFile(filePath, filename) {
+  try {
+    const content = fs.readFileSync(filePath, 'utf8');
+    const lines = content.split('\n');
+    const name = (lines[0] || '').replace(/^#+\s*/, '').trim();
+    const purposeIdx = lines.findIndex(l => /^##\s+Purpose/i.test(l));
+    let purpose = '';
+    if (purposeIdx >= 0) {
+      purpose = lines.slice(purposeIdx + 1).find(l => l.trim())?.trim() || '';
+    }
+    const id = filename.replace('.md', '').toLowerCase();
+    const stat = fs.statSync(filePath);
+    return {
+      id, name, purpose, content,
+      avatar: agentEmoji[id] || '🤖',
+      color: agentColors[id] || 'gray',
+      status: 'active',
+      source: 'file',
+      modified: stat.mtime.toISOString()
+    };
+  } catch (_) { return null; }
+}
+
+app.get('/api/team/agents', (req, res) => {
+  const agentsDirs = [
+    join(workspaceDir, 'mission-control/docs/projects/setting-up-clio/team/agents'),
+    join(workspaceDir, 'team/agents')
+  ];
+  const seen = new Set();
+  const agents = [];
+
+  for (const dir of agentsDirs) {
+    if (!fs.existsSync(dir)) continue;
+    fs.readdirSync(dir).filter(f => f.endsWith('.md')).forEach(f => {
+      if (seen.has(f)) return;
+      seen.add(f);
+      const agent = parseAgentFile(join(dir, f), f);
+      if (agent) agents.push(agent);
+    });
+  }
+
+  // Also include Benji from db
+  const benji = db.teamMembers?.find(m => m.name === 'Benji');
+  if (benji) {
+    agents.unshift({ id: 'benji', name: 'Benji', purpose: 'Human principal and mission lead.', avatar: '👨‍💻', color: 'gold', status: 'active', source: 'db', role: benji.role });
+  }
+
+  res.json(agents);
+});
+
 app.get('/api/memory/workspace/:filename', (req, res) => {
   const { filename } = req.params;
   if (!/^[A-Za-z0-9_.-]+\.md$/.test(filename)) {
     return res.status(400).json({ error: 'Invalid filename' });
   }
-  const filePath = join(workspaceDir, filename);
+  const subdir = req.query.subdir || '';
+  if (subdir && !/^[a-zA-Z0-9_.\-/]+$/.test(subdir)) {
+    return res.status(400).json({ error: 'Invalid subdir' });
+  }
+  const baseDir = subdir ? join(workspaceDir, subdir) : workspaceDir;
+  const filePath = join(baseDir, filename);
   try {
     if (!fs.existsSync(filePath)) return res.status(404).json({ error: 'Not found' });
     const content = fs.readFileSync(filePath, 'utf8');
@@ -593,11 +658,16 @@ app.put('/api/memory/workspace/:filename', (req, res) => {
   if (!/^[A-Za-z0-9_.-]+\.md$/.test(filename)) {
     return res.status(400).json({ error: 'Invalid filename' });
   }
+  const subdir = req.query.subdir || '';
+  if (subdir && !/^[a-zA-Z0-9_.\-/]+$/.test(subdir)) {
+    return res.status(400).json({ error: 'Invalid subdir' });
+  }
   const { content } = req.body;
   if (typeof content !== 'string') return res.status(400).json({ error: 'content required' });
-  const filePath = join(workspaceDir, filename);
+  const baseDir = subdir ? join(workspaceDir, subdir) : workspaceDir;
+  const filePath = join(baseDir, filename);
   try {
-    fs.mkdirSync(workspaceDir, { recursive: true });
+    fs.mkdirSync(baseDir, { recursive: true });
     fs.writeFileSync(filePath, content, 'utf8');
     res.json({ success: true });
   } catch (err) {

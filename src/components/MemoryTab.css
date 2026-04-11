@@ -82,6 +82,16 @@
   margin: 0;
 }
 
+/* ── Subsection labels ── */
+.brain-subsection-label {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: rgba(255, 255, 255, 0.35);
+  margin: 16px 0 8px;
+}
+
 /* ── File grid ── */
 .file-grid {
   display: grid;

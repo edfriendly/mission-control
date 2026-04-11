@@ -23,7 +23,7 @@ const formatModified = (iso) => {
 
 // ─── File Card (Second Brain) ────────────────────────────────────────────────
 
-function FileCard({ file, onSwitchToProjects }) {
+function FileCard({ file, subdir, onSwitchToProjects }) {
   const [content, setContent] = useState(null);
   const [preview, setPreview] = useState('');
   const [modified, setModified] = useState(file?.modified || null);
@@ -32,9 +32,11 @@ function FileCard({ file, onSwitchToProjects }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
 
+  const subdirParam = subdir ? `?subdir=${encodeURIComponent(subdir)}` : '';
+
   useEffect(() => {
     if (file?.name) {
-      fetch(`/api/memory/workspace/${file.name}`)
+      fetch(`/api/memory/workspace/${file.name}${subdirParam}`)
         .then(r => r.json())
         .then(data => {
           setContent(data.content || '');
@@ -44,7 +46,7 @@ function FileCard({ file, onSwitchToProjects }) {
         })
         .catch(() => {});
     }
-  }, [file?.name]);
+  }, [file?.name, subdirParam]);
 
   const startEdit = () => {
     setEditValue(content || '');
@@ -61,7 +63,7 @@ function FileCard({ file, onSwitchToProjects }) {
     setSaving(true);
     setError(null);
     try {
-      const res = await fetch(`/api/memory/workspace/${file.name}`, {
+      const res = await fetch(`/api/memory/workspace/${file.name}${subdirParam}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ content: editValue })
@@ -147,10 +149,39 @@ function FileCard({ file, onSwitchToProjects }) {
 
 const AREA_FILES = ['SOUL.md', 'IDENTITY.md', 'USER.md', 'MEMORY.md'];
 const RESOURCE_CORE = ['AGENTS.md', 'TOOLS.md', 'HEARTBEAT.md'];
+const PROJECT_SUBDIR = 'mission-control/docs/projects/setting-up-clio';
+const TEAM_SUBDIR = 'mission-control/docs/projects/setting-up-clio/team';
+const PROJECT_PRIORITY = ['SOUL.md', 'IDENTITY.md', 'BUSINESS.md', 'VOICE.md', 'USER.md', 'TEAM.md'];
 
 function SecondBrainTab({ workspaceFiles, onSwitchToProjects }) {
-  const fileMap = Object.fromEntries(workspaceFiles.map(f => [f.name, f]));
+  const [projectFiles, setProjectFiles] = useState([]);
+  const [teamFiles, setTeamFiles] = useState([]);
 
+  useEffect(() => {
+    fetch(`/api/memory/workspace?subdir=${encodeURIComponent(PROJECT_SUBDIR)}`)
+      .then(r => r.json())
+      .then(files => {
+        // Sort by priority order, then alphabetically for the rest
+        const sorted = [...files].sort((a, b) => {
+          const ai = PROJECT_PRIORITY.indexOf(a.name);
+          const bi = PROJECT_PRIORITY.indexOf(b.name);
+          if (ai >= 0 && bi >= 0) return ai - bi;
+          if (ai >= 0) return -1;
+          if (bi >= 0) return 1;
+          return a.name.localeCompare(b.name);
+        });
+        // Only show the top-level files (exclude team/ subdir files by checking for subdirs)
+        setProjectFiles(sorted.filter(f => PROJECT_PRIORITY.includes(f.name)));
+      })
+      .catch(() => {});
+
+    fetch(`/api/memory/workspace?subdir=${encodeURIComponent(TEAM_SUBDIR)}`)
+      .then(r => r.json())
+      .then(setTeamFiles)
+      .catch(() => {});
+  }, []);
+
+  const fileMap = Object.fromEntries(workspaceFiles.map(f => [f.name, f]));
   const areaFiles = AREA_FILES.map(n => fileMap[n] || { name: n, missing: true });
   const resourceFiles = [
     ...RESOURCE_CORE.map(n => fileMap[n] || { name: n, missing: true }),
@@ -168,6 +199,26 @@ function SecondBrainTab({ workspaceFiles, onSwitchToProjects }) {
           </div>
         </div>
         <FileCard file={null} onSwitchToProjects={onSwitchToProjects} />
+        {projectFiles.length > 0 && (
+          <>
+            <p className="brain-subsection-label">Setting Up Clio — Core Docs</p>
+            <div className="file-grid">
+              {projectFiles.map(f => (
+                <FileCard key={f.name} file={f} subdir={PROJECT_SUBDIR} />
+              ))}
+            </div>
+          </>
+        )}
+        {teamFiles.length > 0 && (
+          <>
+            <p className="brain-subsection-label">Team Docs</p>
+            <div className="file-grid">
+              {teamFiles.map(f => (
+                <FileCard key={f.name} file={f} subdir={TEAM_SUBDIR} />
+              ))}
+            </div>
+          </>
+        )}
       </div>
 
       <div className="brain-section">
