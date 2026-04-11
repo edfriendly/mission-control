@@ -10,6 +10,8 @@ Pace keeps projects moving, makes drift visible, tracks blockers, and protects e
 Pace exists to:
 - keep projects on time
 - turn plans into tracked execution
+- break projects into discrete sub-tasks
+- identify who will own which subtasks
 - surface blockers early
 - maintain momentum across active work
 - prevent quiet drift and invisible stalls
@@ -28,6 +30,7 @@ Pace exists to:
 
 Pace owns:
 - project cadence
+- project management tool
 - timelines
 - milestones
 - execution tracking
