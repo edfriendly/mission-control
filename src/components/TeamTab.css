@@ -441,6 +441,43 @@
   background: rgba(255, 255, 255, 0.25);
 }
 
+/* ── Clickable cards ── */
+.card--clickable {
+  cursor: pointer;
+  transition: border-color 0.2s, transform 0.15s, box-shadow 0.2s;
+  position: relative;
+}
+
+.card--clickable:hover {
+  border-color: rgba(139, 92, 246, 0.35);
+  transform: translateY(-2px);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.25);
+}
+
+.agent-card-btn {
+  width: 100%;
+  text-align: left;
+  background: none;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.card-open-hint {
+  display: block;
+  font-size: 11px;
+  color: rgba(139, 92, 246, 0.5);
+  margin-top: 12px;
+  transition: color 0.15s;
+}
+
+.card--clickable:hover .card-open-hint {
+  color: rgba(139, 92, 246, 0.8);
+}
+
+/* ── Hierarchy inside collapsible ── */
+.collapsible-body .hierarchy-diagram {
+  padding: 0;
+}
+
 /* ── Generic agent cards ── */
 .team-agents-grid {
   display: grid;

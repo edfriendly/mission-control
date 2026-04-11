@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Users, Activity, Clock, Cpu } from 'lucide-react';
+import { CollapsibleSection, DetailDrawer } from './DetailDrawer';
 import './TeamTab.css';
 
 const formatRelativeTime = (iso) => {
@@ -10,8 +11,7 @@ const formatRelativeTime = (iso) => {
   if (mins < 60) return `${mins}m ago`;
   const hrs = Math.floor(mins / 60);
   if (hrs < 24) return `${hrs}h ago`;
-  const days = Math.floor(hrs / 24);
-  return `${days}d ago`;
+  return `${Math.floor(hrs / 24)}d ago`;
 };
 
 const formatShortDate = (iso) => {
@@ -20,29 +20,24 @@ const formatShortDate = (iso) => {
 };
 
 const COLOR_TAGS = {
-  purple: 'tag--purple',
-  blue: 'tag--blue',
-  green: 'tag--green',
-  orange: 'tag--orange',
-  gold: 'tag--gold',
-  teal: 'tag--teal',
-  indigo: 'tag--indigo',
-  gray: 'tag--gray',
+  purple: 'tag--purple', blue: 'tag--blue', green: 'tag--green',
+  orange: 'tag--orange', gold: 'tag--gold', teal: 'tag--teal',
+  indigo: 'tag--indigo', gray: 'tag--gray',
 };
 
 // ─── Clio Card ───────────────────────────────────────────────────────────────
 
-function ClioCard({ agent, activity }) {
+function ClioCard({ agent, activity, onOpen }) {
   const sessions = activity?.recentSessions || [];
-  const lastSession = sessions[0];
   const lastActive = activity?.lastActive;
+  const lastSession = sessions[0];
 
   return (
-    <div className="member-card-large glass-card">
+    <div className="member-card-large glass-card card--clickable" onClick={() => onOpen(agent)}>
       <div className="member-card-top">
         <div className="member-avatar-wrap">
           <span className="member-avatar-lg">{agent.avatar}</span>
-          <span className="status-dot-lg status-active" title="Active" />
+          <span className="status-dot-lg status-active" />
         </div>
         <div className="member-info-main">
           <h3>{agent.name}</h3>
@@ -53,13 +48,9 @@ function ClioCard({ agent, activity }) {
           </div>
         </div>
         {lastActive && (
-          <div className="last-active">
-            <Clock size={13} />
-            <span>{formatRelativeTime(lastActive)}</span>
-          </div>
+          <div className="last-active"><Clock size={13} /><span>{formatRelativeTime(lastActive)}</span></div>
         )}
       </div>
-
       {lastSession ? (
         <div className="activity-section">
           <h4 className="activity-label">Last Session</h4>
@@ -73,23 +64,23 @@ function ClioCard({ agent, activity }) {
         </div>
       ) : (
         <div className="activity-empty">
-          <Activity size={16} opacity={0.4} />
-          <span>No recent sessions recorded</span>
+          <Activity size={16} opacity={0.4} /><span>No recent sessions recorded</span>
         </div>
       )}
+      <span className="card-open-hint">Click to view full profile →</span>
     </div>
   );
 }
 
 // ─── Dev Card ────────────────────────────────────────────────────────────────
 
-function DevCard({ agent, activity }) {
+function DevCard({ agent, activity, onOpen }) {
   const sessions = activity?.recentSessions || [];
   const tasks = activity?.inProgressTasks || [];
   const lastActive = activity?.lastActive;
 
   return (
-    <div className="member-card-large glass-card member-card-large--dev">
+    <div className="member-card-large glass-card member-card-large--dev card--clickable" onClick={() => onOpen(agent)}>
       <div className="member-card-top">
         <div className="member-avatar-wrap">
           <span className="member-avatar-lg">{agent.avatar}</span>
@@ -104,24 +95,18 @@ function DevCard({ agent, activity }) {
           </div>
         </div>
         {lastActive && (
-          <div className="last-active">
-            <Clock size={13} />
-            <span>{formatRelativeTime(lastActive)}</span>
-          </div>
+          <div className="last-active"><Clock size={13} /><span>{formatRelativeTime(lastActive)}</span></div>
         )}
       </div>
-
       <div className="activity-section">
         <h4 className="activity-label">Currently Working On</h4>
         {tasks.length > 0 ? (
           <div className="task-list">
-            {tasks.slice(0, 4).map((t, i) => (
+            {tasks.slice(0, 3).map((t, i) => (
               <div key={i} className="task-item">
                 <span className="task-status-dot task-status-inprogress" />
                 <span className="task-title">{t.subject || t.title}</span>
-                {(t.project_name || t.project) && (
-                  <span className="task-project">{t.project_name || t.project}</span>
-                )}
+                {(t.project_name || t.project) && <span className="task-project">{t.project_name || t.project}</span>}
               </div>
             ))}
           </div>
@@ -129,7 +114,6 @@ function DevCard({ agent, activity }) {
           <p className="activity-none">No active tasks</p>
         )}
       </div>
-
       {sessions.length > 0 && (
         <div className="activity-section">
           <h4 className="activity-label">Recent Sessions</h4>
@@ -146,6 +130,7 @@ function DevCard({ agent, activity }) {
           </div>
         </div>
       )}
+      <span className="card-open-hint">Click to view full profile →</span>
     </div>
   );
 }
@@ -179,39 +164,25 @@ function BenjiCard({ agent }) {
 
 // ─── Generic Agent Card ───────────────────────────────────────────────────────
 
-function AgentCard({ agent }) {
-  const [expanded, setExpanded] = useState(false);
+function AgentCard({ agent, onOpen }) {
   const tagClass = COLOR_TAGS[agent.color] || 'tag--gray';
-
   return (
-    <div className="member-card glass-card">
+    <button className="member-card glass-card card--clickable agent-card-btn" onClick={() => onOpen(agent)}>
       <div className="member-card-top">
         <div className="member-avatar-wrap">
           <span className="member-avatar">{agent.avatar}</span>
-          <span className="status-dot status-active" title="Active" />
+          <span className="status-dot status-active" />
         </div>
         <div className="member-info-main">
           <h3>{agent.name}</h3>
           <p className="member-role">{agent.purpose}</p>
           <div className="member-tags">
-            <span className={`tag ${tagClass}`}>Agent</span>
+            <span className={`tag ${tagClass}`}>{agent.id.charAt(0).toUpperCase() + agent.id.slice(1)}</span>
           </div>
         </div>
       </div>
-      {agent.content && (
-        <button
-          className="agent-card-expand"
-          onClick={() => setExpanded(v => !v)}
-        >
-          {expanded ? 'Hide details ↑' : 'View details ↓'}
-        </button>
-      )}
-      {expanded && agent.content && (
-        <div className="agent-card-content">
-          <pre className="agent-doc-preview">{agent.content.slice(0, 600)}{agent.content.length > 600 ? '\n…' : ''}</pre>
-        </div>
-      )}
-    </div>
+      <span className="card-open-hint">View full profile →</span>
+    </button>
   );
 }
 
@@ -222,6 +193,7 @@ const CARD_ORDER = ['benji', 'clio', 'dev', 'brief', 'pace', 'cash', 'charger', 
 function TeamTab() {
   const [agents, setAgents] = useState([]);
   const [activity, setActivity] = useState(null);
+  const [drawerAgent, setDrawerAgent] = useState(null);
 
   useEffect(() => {
     fetch('/api/team/agents').then(r => r.json()).then(setAgents).catch(() => {});
@@ -229,84 +201,80 @@ function TeamTab() {
   }, []);
 
   const agentMap = Object.fromEntries(agents.map(a => [a.id, a]));
+  const specialists = CARD_ORDER
+    .filter(id => agentMap[id] && !['benji', 'clio', 'dev'].includes(id))
+    .map(id => agentMap[id]);
+  const extras = agents.filter(a => !CARD_ORDER.includes(a.id));
 
-  // Sort agents by preferred order, then any extras alphabetically
-  const ordered = [
-    ...CARD_ORDER.filter(id => agentMap[id]).map(id => agentMap[id]),
-    ...agents.filter(a => !CARD_ORDER.includes(a.id)).sort((a, b) => a.name.localeCompare(b.name)),
-  ];
-
-  const activeCount = agents.filter(a => a.status === 'active').length;
+  const openDrawer = (agent) => {
+    if (agent.content) setDrawerAgent(agent);
+  };
 
   return (
     <div className="team-tab">
       <div className="tab-header">
         <h2>Team</h2>
         <div className="team-stats glass-card">
-          <div className="stat">
-            <Users size={16} />
-            <span>{agents.length} Members</span>
-          </div>
-          <div className="stat">
-            <Activity size={16} />
-            <span>{activeCount} Active</span>
-          </div>
+          <div className="stat"><Users size={16} /><span>{agents.length} Members</span></div>
+          <div className="stat"><Activity size={16} /><span>{agents.filter(a => a.status === 'active').length} Active</span></div>
         </div>
       </div>
 
-      {/* Featured cards — large with activity data */}
-      <div className="team-activity-grid">
-        {agentMap['clio'] && <ClioCard agent={agentMap['clio']} activity={activity?.clio} />}
-        {agentMap['dev'] && <DevCard agent={agentMap['dev']} activity={activity?.dev} />}
-        {agentMap['benji'] && <BenjiCard agent={agentMap['benji']} />}
-      </div>
-
-      {/* All other agents */}
-      {ordered.filter(a => !['clio', 'dev', 'benji'].includes(a.id)).length > 0 && (
-        <div className="team-agents-grid">
-          {ordered.filter(a => !['clio', 'dev', 'benji'].includes(a.id)).map(agent => (
-            <AgentCard key={agent.id} agent={agent} />
-          ))}
+      {/* Core team */}
+      <CollapsibleSection icon="👑" title="Leadership" subtitle="Principal + chief of staff + dev" defaultOpen={true} count={3}>
+        <div className="team-activity-grid">
+          {agentMap['benji'] && <BenjiCard agent={agentMap['benji']} />}
+          {agentMap['clio'] && <ClioCard agent={agentMap['clio']} activity={activity?.clio} onOpen={openDrawer} />}
+          {agentMap['dev'] && <DevCard agent={agentMap['dev']} activity={activity?.dev} onOpen={openDrawer} />}
         </div>
+      </CollapsibleSection>
+
+      {/* Specialist agents */}
+      {(specialists.length > 0 || extras.length > 0) && (
+        <CollapsibleSection icon="⚡" title="Specialists" subtitle="Domain agents" defaultOpen={true} count={specialists.length + extras.length}>
+          <div className="team-agents-grid">
+            {[...specialists, ...extras].map(a => (
+              <AgentCard key={a.id} agent={a} onOpen={openDrawer} />
+            ))}
+          </div>
+        </CollapsibleSection>
       )}
 
       {/* Org chart */}
-      <div className="team-hierarchy glass-card">
-        <h3>Organizational Structure</h3>
+      <CollapsibleSection icon="🗂️" title="Org Chart" subtitle="Reporting structure" defaultOpen={false}>
         <div className="hierarchy-diagram">
           <div className="hierarchy-level">
             <div className="hierarchy-node primary">
               <span className="node-avatar">👨‍💻</span>
-              <div className="node-info">
-                <strong>Benji</strong>
-                <span>Human Operator</span>
-              </div>
+              <div className="node-info"><strong>Benji</strong><span>Human Operator</span></div>
             </div>
           </div>
           <div className="hierarchy-connector"></div>
           <div className="hierarchy-level">
             <div className="hierarchy-node">
               <span className="node-avatar">🦋</span>
-              <div className="node-info">
-                <strong>Clio</strong>
-                <span>Chief of Staff</span>
-              </div>
+              <div className="node-info"><strong>Clio</strong><span>Chief of Staff</span></div>
             </div>
           </div>
           <div className="hierarchy-connector multi"></div>
           <div className="hierarchy-level agents">
-            {ordered.filter(a => !['benji', 'clio'].includes(a.id)).map(a => (
-              <div key={a.id} className="hierarchy-node">
-                <span className="node-avatar">{a.avatar}</span>
-                <div className="node-info">
-                  <strong>{a.name}</strong>
-                  <span>{a.id.charAt(0).toUpperCase() + a.id.slice(1)} Agent</span>
+            {CARD_ORDER.filter(id => agentMap[id] && !['benji', 'clio'].includes(id)).map(id => {
+              const a = agentMap[id];
+              return (
+                <div key={id} className="hierarchy-node">
+                  <span className="node-avatar">{a.avatar}</span>
+                  <div className="node-info"><strong>{a.name}</strong><span>{id.charAt(0).toUpperCase() + id.slice(1)}</span></div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
-      </div>
+      </CollapsibleSection>
+
+      {/* Detail drawer */}
+      {drawerAgent && (
+        <DetailDrawer item={drawerAgent} onClose={() => setDrawerAgent(null)} />
+      )}
     </div>
   );
 }

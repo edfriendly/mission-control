@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { Calendar, Search, FileText, ChevronDown, ChevronUp, Edit2, Save, X, Info } from 'lucide-react';
+import { Calendar, Search, FileText, ChevronDown, ChevronUp, Info } from 'lucide-react';
+import { CollapsibleSection, DetailDrawer } from './DetailDrawer';
 import './MemoryTab.css';
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
@@ -17,131 +18,30 @@ const formatDate = (dateStr) => {
 
 const formatModified = (iso) => {
   if (!iso) return '';
-  const d = new Date(iso);
-  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 };
 
-// ─── File Card (Second Brain) ────────────────────────────────────────────────
+// ─── File Chip (clickable card) ──────────────────────────────────────────────
 
-function FileCard({ file, subdir, onSwitchToProjects }) {
-  const [content, setContent] = useState(null);
-  const [preview, setPreview] = useState('');
-  const [modified, setModified] = useState(file?.modified || null);
-  const [editing, setEditing] = useState(false);
-  const [editValue, setEditValue] = useState('');
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState(null);
-
+function FileChip({ file, subdir, onOpen }) {
+  if (!file) return null;
   const subdirParam = subdir ? `?subdir=${encodeURIComponent(subdir)}` : '';
-
-  useEffect(() => {
-    if (file?.name) {
-      fetch(`/api/memory/workspace/${file.name}${subdirParam}`)
-        .then(r => r.json())
-        .then(data => {
-          setContent(data.content || '');
-          setModified(data.modified || file.modified);
-          const lines = (data.content || '').split('\n').filter(l => l.trim()).slice(0, 2);
-          setPreview(lines.join(' · '));
-        })
-        .catch(() => {});
-    }
-  }, [file?.name, subdirParam]);
-
-  const startEdit = () => {
-    setEditValue(content || '');
-    setEditing(true);
-    setError(null);
+  const item = {
+    name: file.name.replace(/\.md$/, ''),
+    avatar: '📄',
+    fetchUrl: `/api/memory/workspace/${file.name}${subdirParam}`,
+    saveUrl: `/api/memory/workspace/${file.name}${subdirParam}`,
+    modified: file.modified,
   };
-
-  const cancelEdit = () => {
-    setEditing(false);
-    setError(null);
-  };
-
-  const saveEdit = async () => {
-    setSaving(true);
-    setError(null);
-    try {
-      const res = await fetch(`/api/memory/workspace/${file.name}${subdirParam}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ content: editValue })
-      });
-      if (!res.ok) throw new Error('Save failed');
-      setContent(editValue);
-      const lines = editValue.split('\n').filter(l => l.trim()).slice(0, 2);
-      setPreview(lines.join(' · '));
-      setModified(new Date().toISOString());
-      setEditing(false);
-    } catch (e) {
-      setError('Save failed');
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  // Info card variant (no file)
-  if (!file && onSwitchToProjects) {
-    return (
-      <div className="file-card glass-card file-card--info">
-        <div className="file-card-icon"><Info size={20} /></div>
-        <div className="file-card-body">
-          <p>Active projects and tasks are tracked in the <strong>Projects tab</strong>.</p>
-          <button className="btn-link" onClick={onSwitchToProjects}>Switch to Projects tab →</button>
-        </div>
-      </div>
-    );
-  }
-
-  if (!file) {
-    return (
-      <div className="file-card glass-card file-card--info">
-        <div className="file-card-icon"><Info size={20} /></div>
-        <div className="file-card-body"><p>Daily logs are in the <strong>Logs</strong> tab.</p></div>
-      </div>
-    );
-  }
-
   return (
-    <div className={`file-card glass-card${editing ? ' file-card--editing' : ''}`}>
-      <div className="file-card-header">
-        <div className="file-card-title">
-          <FileText size={16} />
-          <span className="file-name">{file.name.replace(/\.md$/, '')}</span>
-        </div>
-        <div className="file-card-meta">
-          {modified && <span className="file-modified">{formatModified(modified)}</span>}
-          {!editing && (
-            <button className="btn-icon" onClick={startEdit} title="Edit">
-              <Edit2 size={14} />
-            </button>
-          )}
-        </div>
+    <button className="file-chip glass-card" onClick={() => onOpen(item)}>
+      <div className="file-chip-icon"><FileText size={15} /></div>
+      <div className="file-chip-body">
+        <span className="file-chip-name">{file.name.replace(/\.md$/, '')}</span>
+        {file.modified && <span className="file-chip-date">{formatModified(file.modified)}</span>}
       </div>
-
-      {editing ? (
-        <div className="file-card-editor">
-          <textarea
-            className="file-editor-textarea"
-            value={editValue}
-            onChange={e => setEditValue(e.target.value)}
-            rows={16}
-          />
-          {error && <p className="file-editor-error">{error}</p>}
-          <div className="file-editor-actions">
-            <button className="btn-primary btn-sm" onClick={saveEdit} disabled={saving}>
-              <Save size={14} /> {saving ? 'Saving...' : 'Save'}
-            </button>
-            <button className="btn-secondary btn-sm" onClick={cancelEdit} disabled={saving}>
-              <X size={14} /> Cancel
-            </button>
-          </div>
-        </div>
-      ) : (
-        <p className="file-preview">{preview || <span className="file-preview--empty">No content</span>}</p>
-      )}
-    </div>
+      <span className="file-chip-arrow">→</span>
+    </button>
   );
 }
 
@@ -156,12 +56,12 @@ const PROJECT_PRIORITY = ['SOUL.md', 'IDENTITY.md', 'BUSINESS.md', 'VOICE.md', '
 function SecondBrainTab({ workspaceFiles, onSwitchToProjects }) {
   const [projectFiles, setProjectFiles] = useState([]);
   const [teamFiles, setTeamFiles] = useState([]);
+  const [drawerItem, setDrawerItem] = useState(null);
 
   useEffect(() => {
     fetch(`/api/memory/workspace?subdir=${encodeURIComponent(PROJECT_SUBDIR)}`)
       .then(r => r.json())
       .then(files => {
-        // Sort by priority order, then alphabetically for the rest
         const sorted = [...files].sort((a, b) => {
           const ai = PROJECT_PRIORITY.indexOf(a.name);
           const bi = PROJECT_PRIORITY.indexOf(b.name);
@@ -170,7 +70,6 @@ function SecondBrainTab({ workspaceFiles, onSwitchToProjects }) {
           if (bi >= 0) return 1;
           return a.name.localeCompare(b.name);
         });
-        // Only show the top-level files (exclude team/ subdir files by checking for subdirs)
         setProjectFiles(sorted.filter(f => PROJECT_PRIORITY.includes(f.name)));
       })
       .catch(() => {});
@@ -182,81 +81,92 @@ function SecondBrainTab({ workspaceFiles, onSwitchToProjects }) {
   }, []);
 
   const fileMap = Object.fromEntries(workspaceFiles.map(f => [f.name, f]));
-  const areaFiles = AREA_FILES.map(n => fileMap[n] || { name: n, missing: true });
+  const areaFiles = AREA_FILES.map(n => fileMap[n]).filter(Boolean);
   const resourceFiles = [
-    ...RESOURCE_CORE.map(n => fileMap[n] || { name: n, missing: true }),
-    ...workspaceFiles.filter(f => !AREA_FILES.includes(f.name) && !RESOURCE_CORE.includes(f.name))
+    ...RESOURCE_CORE.map(n => fileMap[n]).filter(Boolean),
+    ...workspaceFiles.filter(f => !AREA_FILES.includes(f.name) && !RESOURCE_CORE.includes(f.name)),
   ];
+
+  const openFile = (item) => setDrawerItem(item);
 
   return (
     <div className="second-brain">
-      <div className="brain-section">
-        <div className="brain-section-header">
-          <span className="brain-section-icon">📁</span>
-          <div>
-            <h3>Projects</h3>
-            <p>Active work and initiatives</p>
-          </div>
+      {/* Projects */}
+      <CollapsibleSection
+        icon="📁"
+        title="Projects"
+        subtitle="Active work and initiatives"
+        defaultOpen={true}
+        count={projectFiles.length + teamFiles.length}
+      >
+        <div className="brain-info-row glass-card">
+          <Info size={15} />
+          <span>Active tasks and kanban are in the <button className="btn-link" onClick={onSwitchToProjects}>Projects tab</button></span>
         </div>
-        <FileCard file={null} onSwitchToProjects={onSwitchToProjects} />
         {projectFiles.length > 0 && (
           <>
             <p className="brain-subsection-label">Setting Up Clio — Core Docs</p>
-            <div className="file-grid">
-              {projectFiles.map(f => (
-                <FileCard key={f.name} file={f} subdir={PROJECT_SUBDIR} />
-              ))}
+            <div className="file-chip-grid">
+              {projectFiles.map(f => <FileChip key={f.name} file={f} subdir={PROJECT_SUBDIR} onOpen={openFile} />)}
             </div>
           </>
         )}
         {teamFiles.length > 0 && (
           <>
             <p className="brain-subsection-label">Team Docs</p>
-            <div className="file-grid">
-              {teamFiles.map(f => (
-                <FileCard key={f.name} file={f} subdir={TEAM_SUBDIR} />
-              ))}
+            <div className="file-chip-grid">
+              {teamFiles.map(f => <FileChip key={f.name} file={f} subdir={TEAM_SUBDIR} onOpen={openFile} />)}
             </div>
           </>
         )}
-      </div>
+      </CollapsibleSection>
 
-      <div className="brain-section">
-        <div className="brain-section-header">
-          <span className="brain-section-icon">🌿</span>
-          <div>
-            <h3>Areas</h3>
-            <p>Ongoing responsibilities and identity</p>
+      {/* Areas */}
+      <CollapsibleSection
+        icon="🌿"
+        title="Areas"
+        subtitle="Ongoing responsibilities and identity"
+        defaultOpen={true}
+        count={areaFiles.length}
+      >
+        {areaFiles.length > 0 ? (
+          <div className="file-chip-grid">
+            {areaFiles.map(f => <FileChip key={f.name} file={f} onOpen={openFile} />)}
           </div>
-        </div>
-        <div className="file-grid">
-          {areaFiles.map(f => <FileCard key={f.name} file={f.missing ? null : f} />)}
-        </div>
-      </div>
+        ) : (
+          <p className="brain-empty">No area files found in workspace</p>
+        )}
+      </CollapsibleSection>
 
-      <div className="brain-section">
-        <div className="brain-section-header">
-          <span className="brain-section-icon">📚</span>
-          <div>
-            <h3>Resources</h3>
-            <p>Reference material and tools</p>
+      {/* Resources */}
+      <CollapsibleSection
+        icon="📚"
+        title="Resources"
+        subtitle="Reference material and tools"
+        defaultOpen={true}
+        count={resourceFiles.length}
+      >
+        {resourceFiles.length > 0 ? (
+          <div className="file-chip-grid">
+            {resourceFiles.map(f => <FileChip key={f.name} file={f} onOpen={openFile} />)}
           </div>
-        </div>
-        <div className="file-grid">
-          {resourceFiles.map(f => <FileCard key={f.name} file={f.missing ? null : f} />)}
-        </div>
-      </div>
+        ) : (
+          <p className="brain-empty">No resource files found in workspace</p>
+        )}
+      </CollapsibleSection>
 
-      <div className="brain-section">
-        <div className="brain-section-header">
-          <span className="brain-section-icon">🗂️</span>
-          <div>
-            <h3>Archives</h3>
-            <p>Historical records</p>
-          </div>
-        </div>
-        <FileCard file={null} />
-      </div>
+      {/* Archives */}
+      <CollapsibleSection
+        icon="🗂️"
+        title="Archives"
+        subtitle="Historical records"
+        defaultOpen={false}
+        count={0}
+      >
+        <p className="brain-empty">Daily logs are in the Logs tab</p>
+      </CollapsibleSection>
+
+      {drawerItem && <DetailDrawer item={drawerItem} onClose={() => setDrawerItem(null)} />}
     </div>
   );
 }
@@ -277,14 +187,13 @@ function LogsTab() {
 
   const toggleEntry = (key) => {
     const next = new Set(expandedKeys);
-    if (next.has(key)) next.delete(key);
-    else next.add(key);
+    if (next.has(key)) next.delete(key); else next.add(key);
     setExpandedKeys(next);
   };
 
   const allEntries = useCallback(() => {
     const clio = dailyLogs.map((log, i) => ({ key: `clio-${i}`, date: log.date, source: 'clio', log }));
-    const claude = claudeSessions.map((session, i) => ({ key: `claude-${i}`, date: session.date, source: 'claude-code', session }));
+    const claude = claudeSessions.map((s, i) => ({ key: `claude-${i}`, date: s.date, source: 'claude-code', session: s }));
     return [...clio, ...claude].sort((a, b) => new Date(b.date) - new Date(a.date));
   }, [dailyLogs, claudeSessions])();
 
@@ -297,37 +206,26 @@ function LogsTab() {
     return (s.date || '').includes(q) || (s.project || '').toLowerCase().includes(q) || (s.summary || '').toLowerCase().includes(q);
   });
 
-  const expandAll = () => setExpandedKeys(new Set(filtered.map(e => e.key)));
-  const collapseAll = () => setExpandedKeys(new Set());
-
   return (
     <div className="logs-tab">
       <div className="logs-controls">
         <div className="search-bar glass-card">
           <Search size={18} />
-          <input
-            type="text"
-            placeholder="Filter logs..."
-            value={searchQuery}
-            onChange={e => setSearchQuery(e.target.value)}
-            className="search-input"
-          />
+          <input type="text" placeholder="Filter logs..." value={searchQuery}
+            onChange={e => setSearchQuery(e.target.value)} className="search-input" />
         </div>
         <div className="logs-actions">
           <div className="source-filter-tabs">
             {['all', 'clio', 'claude-code'].map(tab => (
-              <button
-                key={tab}
-                className={`source-tab${sourceFilter === tab ? ' source-tab--active' : ''}`}
-                onClick={() => setSourceFilter(tab)}
-              >
+              <button key={tab} className={`source-tab${sourceFilter === tab ? ' source-tab--active' : ''}`}
+                onClick={() => setSourceFilter(tab)}>
                 {tab === 'all' ? 'All' : tab === 'clio' ? '🦋 Clio' : '🤖 Claude Code'}
               </button>
             ))}
           </div>
           <div className="expand-actions">
-            <button className="btn-secondary btn-sm" onClick={expandAll}>Expand All</button>
-            <button className="btn-secondary btn-sm" onClick={collapseAll}>Collapse All</button>
+            <button className="btn-secondary btn-sm" onClick={() => setExpandedKeys(new Set(filtered.map(e => e.key)))}>Expand All</button>
+            <button className="btn-secondary btn-sm" onClick={() => setExpandedKeys(new Set())}>Collapse All</button>
           </div>
         </div>
       </div>
@@ -354,9 +252,7 @@ function LogsTab() {
                     </div>
                     <button className="expand-btn">{expanded ? <ChevronUp size={20} /> : <ChevronDown size={20} />}</button>
                   </div>
-                  {expanded && (
-                    <div className="log-content"><pre>{entry.log.content}</pre></div>
-                  )}
+                  {expanded && <div className="log-content"><pre>{entry.log.content}</pre></div>}
                 </div>
               );
             }
@@ -377,9 +273,7 @@ function LogsTab() {
                   <div className="log-content">
                     {s.summary && <p className="session-summary">{s.summary}</p>}
                     {s.key_actions?.length > 0 && (
-                      <ul className="key-actions">
-                        {s.key_actions.map((a, i) => <li key={i}>{a}</li>)}
-                      </ul>
+                      <ul className="key-actions">{s.key_actions.map((a, i) => <li key={i}>{a}</li>)}</ul>
                     )}
                   </div>
                 )}
@@ -416,12 +310,7 @@ function SearchTab() {
   }, [query]);
 
   const grouped = results
-    ? results.reduce((acc, r) => {
-        const key = r.source;
-        if (!acc[key]) acc[key] = [];
-        acc[key].push(r);
-        return acc;
-      }, {})
+    ? results.reduce((acc, r) => { const k = r.source; if (!acc[k]) acc[k] = []; acc[k].push(r); return acc; }, {})
     : {};
 
   const sourceLabel = (s) => {
@@ -434,15 +323,9 @@ function SearchTab() {
     <div className="search-tab">
       <div className="search-bar glass-card search-bar--large">
         <Search size={20} />
-        <input
-          type="text"
-          placeholder="Search across all memory — logs, workspace files, sessions..."
-          value={query}
-          onChange={e => setQuery(e.target.value)}
-          className="search-input"
-          autoFocus
-        />
-        {loading && <span className="search-loading">...</span>}
+        <input type="text" placeholder="Search across all memory — logs, workspace files, sessions..."
+          value={query} onChange={e => setQuery(e.target.value)} className="search-input" autoFocus />
+        {loading && <span className="search-loading">…</span>}
       </div>
 
       {results === null && (
@@ -481,9 +364,7 @@ function SearchTab() {
                       </div>
                     </div>
                     <div className="log-content">
-                      {result.matches.map((match, j) => (
-                        <p key={j} className="search-match">{match.text}</p>
-                      ))}
+                      {result.matches.map((match, j) => <p key={j} className="search-match">{match.text}</p>)}
                     </div>
                   </div>
                 ))}
@@ -503,10 +384,7 @@ function MemoryTab({ onSwitchToProjects }) {
   const [workspaceFiles, setWorkspaceFiles] = useState([]);
 
   useEffect(() => {
-    fetch('/api/memory/workspace')
-      .then(r => r.json())
-      .then(setWorkspaceFiles)
-      .catch(() => {});
+    fetch('/api/memory/workspace').then(r => r.json()).then(setWorkspaceFiles).catch(() => {});
   }, []);
 
   const tabs = [
@@ -517,17 +395,13 @@ function MemoryTab({ onSwitchToProjects }) {
 
   return (
     <div className="memory-tab">
-      <div className="tab-header">
-        <h2>Memory</h2>
-      </div>
+      <div className="tab-header"><h2>Memory</h2></div>
 
       <div className="memory-inner-tabs">
         {tabs.map(t => (
-          <button
-            key={t.id}
+          <button key={t.id}
             className={`memory-inner-tab${activeTab === t.id ? ' memory-inner-tab--active' : ''}`}
-            onClick={() => setActiveTab(t.id)}
-          >
+            onClick={() => setActiveTab(t.id)}>
             {t.label}
           </button>
         ))}
