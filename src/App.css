@@ -57,11 +57,68 @@
   50% { opacity: 0.5; }
 }
 
+/* Status bar */
+.status-bar {
+  background: rgba(0, 0, 0, 0.25);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  padding: 6px 32px;
+  position: sticky;
+  top: 72px;
+  z-index: 100;
+}
+
+.status-bar-content {
+  max-width: 1400px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.status-item {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.status-item.ok { color: #34d399; }
+.status-item.err { color: #f87171; }
+.status-item.muted { color: rgba(255, 255, 255, 0.45); }
+
+.status-divider {
+  width: 1px;
+  height: 12px;
+  background: rgba(255, 255, 255, 0.15);
+}
+
+.status-dot-sm {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #34d399;
+  animation: pulse 2s infinite;
+}
+
+/* Live dot on nav tabs */
+.live-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #34d399;
+  flex-shrink: 0;
+}
+
+.nav-tab.active .live-dot {
+  background: rgba(255, 255, 255, 0.8);
+}
+
 .nav {
   padding: 12px 32px;
   border-bottom: 1px solid var(--glass-border);
   position: sticky;
-  top: 72px;
+  top: 103px;
   z-index: 99;
 }
 

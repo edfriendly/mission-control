@@ -10,6 +10,179 @@
   align-items: center;
 }
 
+.header-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.btn-secondary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 18px;
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.btn-secondary:hover {
+  background: rgba(255, 255, 255, 0.14);
+  color: white;
+}
+
+/* Project pills */
+.project-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.project-pill {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 14px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 20px;
+  font-size: 13px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.7);
+  cursor: pointer;
+  transition: all 0.2s ease;
+  user-select: none;
+}
+
+.project-pill span { cursor: pointer; }
+
+.project-pill:hover, .project-pill.all:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: white;
+}
+
+.project-pill.selected, .project-pill.all.selected {
+  background: rgba(139, 92, 246, 0.25);
+  border-color: rgba(139, 92, 246, 0.5);
+  color: #c4b5fd;
+}
+
+.project-pill.all {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.project-pill.editing {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(139, 92, 246, 0.4);
+  padding: 4px 8px;
+  cursor: default;
+}
+
+.pill-edit, .pill-delete {
+  display: none;
+  background: none;
+  border: none;
+  color: rgba(255, 255, 255, 0.4);
+  cursor: pointer;
+  padding: 1px;
+  line-height: 0;
+  transition: color 0.15s;
+}
+
+.project-pill:hover .pill-edit { display: flex; }
+.project-pill:hover .pill-edit:hover { color: rgba(255, 255, 255, 0.8); }
+.project-pill:hover .pill-delete { display: flex; }
+.project-pill:hover .pill-delete:hover { color: #f87171; }
+
+/* Subtasks */
+.subtask-toggle {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 8px;
+  padding: 3px 8px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 6px;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.55);
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.subtask-toggle:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.subtasks {
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding-left: 8px;
+  border-left: 2px solid rgba(139, 92, 246, 0.3);
+}
+
+.subtask-item {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.75);
+}
+
+.subtask-item span { flex: 1; }
+
+.subtask-check {
+  accent-color: var(--purple-primary);
+  cursor: pointer;
+}
+
+.subtask-done {
+  text-decoration: line-through;
+  opacity: 0.5;
+}
+
+.subtask-add-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+/* Small input/button variants */
+.input.xs {
+  padding: 5px 10px;
+  font-size: 12px;
+  border-radius: 6px;
+  flex: 1;
+}
+
+.btn-icon.xs {
+  padding: 4px;
+}
+
+.btn-icon.ok {
+  color: #34d399;
+}
+
+.btn-icon.ok:hover { background: rgba(52, 211, 153, 0.15); }
+
+.btn-icon.danger:hover { background: rgba(248, 113, 113, 0.15); color: #f87171; }
+
+.task-actions {
+  display: flex;
+  gap: 4px;
+}
+
 .tab-header h2 {
   font-size: 28px;
   font-weight: 700;

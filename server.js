@@ -79,8 +79,69 @@ app.use(express.json());
 app.use(express.static('dist'));
 
 // API Routes
+// Health check
+app.get('/api/health', (req, res) => {
+  const status = { server: 'ok', gateway: 'unknown', lastHeartbeat: null };
+
+  try {
+    const result = execSync('curl -s --max-time 2 http://localhost:18789/health', { encoding: 'utf8' });
+    const json = JSON.parse(result);
+    status.gateway = json.ok ? 'ok' : 'error';
+  } catch (_) {
+    status.gateway = 'error';
+  }
+
+  try {
+    const logPath = join(__dirname, '.data/heartbeat.log');
+    if (fs.existsSync(logPath)) {
+      const stat = fs.statSync(logPath);
+      status.lastHeartbeat = stat.mtime.toISOString();
+    }
+  } catch (_) {}
+
+  res.json(status);
+});
+
 app.get('/api/projects', (req, res) => {
   res.json(db.projects.sort((a, b) => new Date(b.updated_at) - new Date(a.updated_at)));
+});
+
+app.post('/api/projects', (req, res) => {
+  const { name, description, status } = req.body;
+  if (!name || typeof name !== 'string' || name.length > 200) {
+    return res.status(400).json({ error: 'Invalid name' });
+  }
+  const project = {
+    id: db.projects.length > 0 ? Math.max(...db.projects.map(p => p.id)) + 1 : 1,
+    name,
+    description: description || '',
+    status: status || 'in-progress',
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString()
+  };
+  db.projects.push(project);
+  saveDb();
+  res.json(project);
+});
+
+app.patch('/api/projects/:id', (req, res) => {
+  const project = db.projects.find(p => p.id === parseInt(req.params.id));
+  if (!project) return res.status(404).json({ error: 'Not found' });
+  if (req.body.name !== undefined) project.name = req.body.name;
+  if (req.body.description !== undefined) project.description = req.body.description;
+  if (req.body.status !== undefined) project.status = req.body.status;
+  project.updated_at = new Date().toISOString();
+  saveDb();
+  res.json(project);
+});
+
+app.delete('/api/projects/:id', (req, res) => {
+  const id = parseInt(req.params.id);
+  db.projects = db.projects.filter(p => p.id !== id);
+  // Unassign tasks from deleted project
+  db.tasks.forEach(t => { if (t.project_id === id) t.project_id = null; });
+  saveDb();
+  res.json({ success: true });
 });
 
 app.get('/api/projects/:id/tasks', (req, res) => {
@@ -100,7 +161,7 @@ app.get('/api/tasks', (req, res) => {
 });
 
 app.post('/api/tasks', (req, res) => {
-  const { project_id, title, status, description } = req.body;
+  const { project_id, title, status, description, parent_id } = req.body;
   const VALID_STATUSES = ['todo', 'in-progress', 'done'];
   if (!title || typeof title !== 'string' || title.length > 500) {
     return res.status(400).json({ error: 'Invalid title' });
@@ -114,6 +175,7 @@ app.post('/api/tasks', (req, res) => {
   const newTask = {
     id: db.tasks.length > 0 ? Math.max(...db.tasks.map(t => t.id)) + 1 : 1,
     project_id: project_id ? parseInt(project_id) : null,
+    parent_id: parent_id ? parseInt(parent_id) : null,
     title,
     status: status || 'todo',
     description: description || null,
