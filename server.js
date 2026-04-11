@@ -2,7 +2,7 @@ import express from 'express';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
 import fs from 'fs';
-import { execSync } from 'child_process';
+import { execSync, spawn } from 'child_process';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -26,7 +26,8 @@ let db = {
   usageLogs: [],
   cronJobs: [],
   claudeSessions: [],
-  claudeTasks: []
+  claudeTasks: [],
+  chatMessages: []
 };
 
 // Load or create database
@@ -250,6 +251,25 @@ app.get('/api/cron', (req, res) => {
     });
   } catch (_) {}
 
+  // Read OpenClaw cron jobs
+  try {
+    const raw = execSync('openclaw cron list --json 2>/dev/null', { encoding: 'utf8', timeout: 5000 });
+    const data = JSON.parse(raw);
+    (data.jobs || []).forEach(job => {
+      jobs.push({
+        id: `openclaw-${job.id}`,
+        name: job.name || job.id,
+        schedule: job.schedule || '',
+        command: job.prompt || job.command || '',
+        enabled: job.enabled !== false,
+        last_run: job.lastRunAt || null,
+        next_run: job.nextRunAt || null,
+        source: 'openclaw',
+        created_at: job.createdAt || new Date().toISOString()
+      });
+    });
+  } catch (_) {}
+
   res.json(jobs.sort((a, b) => new Date(b.created_at) - new Date(a.created_at)));
 });
 
@@ -327,6 +347,69 @@ app.get('/api/claude/tasks', (req, res) => {
   let tasks = [...db.claudeTasks];
   if (date) tasks = tasks.filter(t => t.session_date === date);
   res.json(tasks.sort((a, b) => new Date(b.created_at) - new Date(a.created_at)));
+});
+
+// Chat with Clio via OpenClaw agent
+app.get('/api/chat/messages', (req, res) => {
+  if (!db.chatMessages) db.chatMessages = [];
+  res.json(db.chatMessages.slice(-100));
+});
+
+app.post('/api/chat/messages', (req, res) => {
+  const { content } = req.body;
+  if (!content || typeof content !== 'string' || content.length > 4000) {
+    return res.status(400).json({ error: 'Invalid message' });
+  }
+  if (!db.chatMessages) db.chatMessages = [];
+
+  const userMsg = {
+    id: Date.now(),
+    role: 'user',
+    content,
+    timestamp: new Date().toISOString(),
+    status: 'sent'
+  };
+  db.chatMessages.push(userMsg);
+
+  const pendingMsg = {
+    id: Date.now() + 1,
+    role: 'assistant',
+    content: '',
+    timestamp: new Date().toISOString(),
+    status: 'pending'
+  };
+  db.chatMessages.push(pendingMsg);
+  saveDb();
+  res.json({ id: userMsg.id, pendingId: pendingMsg.id });
+
+  // Run OpenClaw agent asynchronously
+  const proc = spawn('openclaw', ['agent', '--agent', 'main', '--message', content, '--json'], {
+    env: { ...process.env, PATH: `/opt/homebrew/bin:${process.env.PATH}` }
+  });
+
+  let stdout = '';
+  let stderr = '';
+  proc.stdout.on('data', d => { stdout += d.toString(); });
+  proc.stderr.on('data', d => { stderr += d.toString(); });
+
+  proc.on('close', (code) => {
+    const idx = db.chatMessages.findIndex(m => m.id === pendingMsg.id);
+    if (idx === -1) return;
+    try {
+      const result = JSON.parse(stdout);
+      // openclaw agent --json returns {result: {payloads: [{text: "..."}]}}
+      const payloads = result?.result?.payloads;
+      const text = (Array.isArray(payloads) && payloads[0]?.text)
+        || result.text || result.content || result.reply || result.message
+        || stdout.trim();
+      const status = result.status === 'ok' || result.status === 'done' ? 'done' : (code === 0 ? 'done' : 'error');
+      db.chatMessages[idx] = { ...pendingMsg, content: text, status, timestamp: new Date().toISOString() };
+    } catch (_) {
+      const text = stdout.trim() || stderr.trim() || 'No response';
+      db.chatMessages[idx] = { ...pendingMsg, content: text, status: code === 0 ? 'done' : 'error', timestamp: new Date().toISOString() };
+    }
+    saveDb();
+  });
 });
 
 // Heartbeat endpoint

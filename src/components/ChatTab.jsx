@@ -1,39 +1,49 @@
-import React, { useState } from 'react';
-import { Send, MessageSquare, Sparkles } from 'lucide-react';
+import React, { useState, useEffect, useRef } from 'react';
+import { Send, MessageSquare, Loader } from 'lucide-react';
 import './ChatTab.css';
 
 function ChatTab() {
   const [message, setMessage] = useState('');
-  const [messages, setMessages] = useState([
-    {
-      id: 1,
-      role: 'assistant',
-      content: 'Hi! I\'m Clio 🦋 This chat interface is in development. For now, please use the main OpenClaw chat or TUI to interact with me.',
-      timestamp: new Date()
-    }
-  ]);
+  const [messages, setMessages] = useState([]);
+  const [sending, setSending] = useState(false);
+  const messagesEndRef = useRef(null);
+  const pollRef = useRef(null);
 
-  const handleSend = () => {
-    if (!message.trim()) return;
+  useEffect(() => {
+    fetchMessages();
+    pollRef.current = setInterval(fetchMessages, 3000);
+    return () => clearInterval(pollRef.current);
+  }, []);
 
-    // Add user message
-    const userMsg = {
-      id: messages.length + 1,
-      role: 'user',
-      content: message,
-      timestamp: new Date()
-    };
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages]);
 
-    // Stub response
-    const assistantMsg = {
-      id: messages.length + 2,
-      role: 'assistant',
-      content: 'Chat integration is coming soon! For now, this is just a UI mockup. Once connected, you\'ll be able to chat with me directly from Mission Control.',
-      timestamp: new Date()
-    };
+  const fetchMessages = async () => {
+    try {
+      const res = await fetch('/api/chat/messages');
+      const data = await res.json();
+      setMessages(data);
+    } catch (_) {}
+  };
 
-    setMessages([...messages, userMsg, assistantMsg]);
+  const handleSend = async () => {
+    if (!message.trim() || sending) return;
+    setSending(true);
+    const text = message;
     setMessage('');
+    try {
+      await fetch('/api/chat/messages', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ content: text })
+      });
+      await fetchMessages();
+    } catch (err) {
+      console.error('Send failed:', err);
+    } finally {
+      setSending(false);
+    }
   };
 
   const handleKeyPress = (e) => {
@@ -43,25 +53,31 @@ function ChatTab() {
     }
   };
 
-  const formatTime = (date) => {
-    return date.toLocaleTimeString('en-US', {
+  const formatTime = (timestamp) => {
+    return new Date(timestamp).toLocaleTimeString('en-US', {
       hour: '2-digit',
       minute: '2-digit'
     });
   };
 
+  const hasPending = messages.some(m => m.status === 'pending');
+
   return (
     <div className="chat-tab">
       <div className="tab-header">
         <h2>Chat with Clio</h2>
-        <div className="chat-status glass-card">
-          <Sparkles size={16} />
-          <span>Interface Preview</span>
+        <div className={`chat-status glass-card ${hasPending ? 'thinking' : 'ready'}`}>
+          {hasPending ? <><Loader size={16} className="spin" /> <span>Thinking...</span></> : <><MessageSquare size={16} /><span>Ready</span></>}
         </div>
       </div>
 
       <div className="chat-container glass-card">
         <div className="messages-area">
+          {messages.length === 0 && (
+            <div className="empty-chat">
+              <p>Start a conversation with Clio</p>
+            </div>
+          )}
           {messages.map((msg) => (
             <div key={msg.id} className={`message ${msg.role}`}>
               <div className="message-avatar">
@@ -74,10 +90,17 @@ function ChatTab() {
                   </span>
                   <span className="message-time">{formatTime(msg.timestamp)}</span>
                 </div>
-                <div className="message-text">{msg.content}</div>
+                {msg.status === 'pending' ? (
+                  <div className="message-text pending">
+                    <Loader size={14} className="spin" /> thinking...
+                  </div>
+                ) : (
+                  <div className="message-text">{msg.content}</div>
+                )}
               </div>
             </div>
           ))}
+          <div ref={messagesEndRef} />
         </div>
 
         <div className="input-area">
@@ -86,34 +109,19 @@ function ChatTab() {
               value={message}
               onChange={(e) => setMessage(e.target.value)}
               onKeyPress={handleKeyPress}
-              placeholder="Type your message... (Shift+Enter for new line)"
+              placeholder="Message Clio... (Shift+Enter for new line)"
               rows={1}
               className="message-input"
+              disabled={sending || hasPending}
             />
             <button
               className="send-btn"
               onClick={handleSend}
-              disabled={!message.trim()}
+              disabled={!message.trim() || sending || hasPending}
             >
               <Send size={20} />
             </button>
           </div>
-        </div>
-      </div>
-
-      <div className="chat-info glass-card">
-        <MessageSquare size={24} />
-        <div>
-          <h4>Development Note</h4>
-          <p>
-            This chat interface is a UI preview. To enable full chat integration, the backend
-            needs to connect to OpenClaw's message routing system. For now, please use:
-          </p>
-          <ul>
-            <li><strong>Web Chat:</strong> Main OpenClaw interface</li>
-            <li><strong>TUI:</strong> <code>openclaw tui</code> from terminal</li>
-            <li><strong>Mobile Apps:</strong> iOS/Android companion apps</li>
-          </ul>
         </div>
       </div>
     </div>

@@ -218,6 +218,40 @@
   font-size: 13px;
 }
 
+.empty-chat {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: rgba(255, 255, 255, 0.4);
+  font-size: 15px;
+}
+
+.message-text.pending {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: rgba(255, 255, 255, 0.5);
+  font-style: italic;
+}
+
+.chat-status.thinking {
+  color: #a78bfa;
+}
+
+.chat-status.ready {
+  color: rgba(255, 255, 255, 0.7);
+}
+
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.spin {
+  animation: spin 1s linear infinite;
+}
+
 @media (max-width: 768px) {
   .chat-tab {
     height: calc(100vh - 200px);
