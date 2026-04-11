@@ -4,6 +4,8 @@ import './UsageTab.css';
 
 function UsageTab() {
   const [usage, setUsage] = useState({ logs: [], summary: {} });
+  const [rescanning, setRescanning] = useState(false);
+  const [rescanResult, setRescanResult] = useState(null);
 
   useEffect(() => {
     fetchUsage();
@@ -15,6 +17,21 @@ function UsageTab() {
       setUsage(await res.json());
     } catch (err) {
       console.error('Failed to fetch usage:', err);
+    }
+  };
+
+  const rescan = async () => {
+    setRescanning(true);
+    setRescanResult(null);
+    try {
+      const res = await fetch('/api/usage/rescan', { method: 'POST' });
+      const result = await res.json();
+      setRescanResult(result);
+      await fetchUsage();
+    } catch {
+      setRescanResult({ error: true });
+    } finally {
+      setRescanning(false);
     }
   };
 
@@ -43,7 +60,25 @@ function UsageTab() {
     <div className="usage-tab">
       <div className="tab-header">
         <h2>Usage & Costs</h2>
-        <div className="period-badge glass-card">Last 30 Days</div>
+        <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
+          {rescanResult && !rescanResult.error && (
+            <span style={{ fontSize: '12px', color: 'rgba(52,211,153,0.8)' }}>
+              ✓ Updated {rescanResult.updated} sessions
+            </span>
+          )}
+          <button
+            onClick={rescan}
+            disabled={rescanning}
+            style={{
+              background: 'rgba(139,92,246,0.2)', border: '1px solid rgba(139,92,246,0.4)',
+              borderRadius: '8px', color: 'rgba(167,139,250,0.9)', fontSize: '13px',
+              fontWeight: 500, padding: '7px 14px', cursor: rescanning ? 'default' : 'pointer'
+            }}
+          >
+            {rescanning ? 'Scanning…' : '↻ Rescan Sessions'}
+          </button>
+          <div className="period-badge glass-card">Last 30 Days</div>
+        </div>
       </div>
 
       <div className="stats-grid">

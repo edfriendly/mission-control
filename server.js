@@ -3,6 +3,7 @@ import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
 import fs from 'fs';
 import { execSync, spawn } from 'child_process';
+import { homedir } from 'os';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -260,6 +261,86 @@ app.post('/api/usage/log', (req, res) => {
   if (db.usageLogs.length > 1000) db.usageLogs = db.usageLogs.slice(-1000);
   saveDb();
   res.json({ id: entry.id });
+});
+
+// Rescan all JSONL session files and backfill real token counts
+app.post('/api/usage/rescan', (req, res) => {
+  const projectsDir = join(homedir(), '.claude', 'projects');
+  let updated = 0;
+  let errors = 0;
+
+  function readJsonl(filePath) {
+    let input = 0, output = 0, cacheCreate = 0, cacheRead = 0, turns = 0;
+    try {
+      const lines = fs.readFileSync(filePath, 'utf8').split('\n');
+      for (const line of lines) {
+        if (!line.trim()) continue;
+        try {
+          const msg = JSON.parse(line);
+          if (msg.type === 'assistant') {
+            const usage = msg.message?.usage || {};
+            if (Object.keys(usage).length) {
+              turns++;
+              input += usage.input_tokens || 0;
+              output += usage.output_tokens || 0;
+              cacheCreate += usage.cache_creation_input_tokens || 0;
+              cacheRead += usage.cache_read_input_tokens || 0;
+            }
+          }
+        } catch (_) {}
+      }
+    } catch (_) { errors++; return null; }
+    const billable = input + cacheCreate;
+    const cost = (billable / 1e6) * 3.0 + (cacheRead / 1e6) * 0.30 + (output / 1e6) * 15.0;
+    return { total_input: input + cacheCreate + cacheRead, total_output: output, cost, turns };
+  }
+
+  if (!fs.existsSync(projectsDir)) return res.json({ updated: 0, errors: 0 });
+
+  for (const dir of fs.readdirSync(projectsDir)) {
+    const dirPath = join(projectsDir, dir);
+    if (!fs.statSync(dirPath).isDirectory()) continue;
+    for (const file of fs.readdirSync(dirPath)) {
+      if (!file.endsWith('.jsonl') || file.includes('.reset.')) continue;
+      const sessionId = file.replace('.jsonl', '');
+      const stats = readJsonl(join(dirPath, file));
+      if (!stats || stats.turns === 0) continue;
+
+      // Update matching claudeSession
+      const session = (db.claudeSessions || []).find(s => s.session_id === sessionId);
+      if (session) {
+        session.total_input_tokens = stats.total_input;
+        session.total_output_tokens = stats.total_output;
+        session.cost_usd = Math.round(stats.cost * 1e6) / 1e6;
+        updated++;
+      }
+
+      // Upsert into usageLogs
+      const existing = (db.usageLogs || []).find(l => l.session_id === sessionId);
+      if (existing) {
+        existing.tokens_input = stats.total_input;
+        existing.tokens_output = stats.total_output;
+        existing.cost_usd = Math.round(stats.cost * 1e6) / 1e6;
+      } else {
+        const fileStat = fs.statSync(join(dirPath, file));
+        db.usageLogs.push({
+          id: `rescan-${sessionId}`,
+          timestamp: fileStat.mtime.toISOString(),
+          model: 'claude-sonnet-4-6',
+          tokens_input: stats.total_input,
+          tokens_output: stats.total_output,
+          cost_usd: Math.round(stats.cost * 1e6) / 1e6,
+          task_description: `Rescanned: ${dir.split('-').pop() || 'session'}`,
+          session_id: sessionId
+        });
+        updated++;
+      }
+    }
+  }
+
+  if (db.usageLogs.length > 1000) db.usageLogs = db.usageLogs.slice(-1000);
+  saveDb();
+  res.json({ updated, errors });
 });
 
 app.get('/api/memory/daily', (req, res) => {
