@@ -482,6 +482,9 @@ app.post('/api/heartbeat', (req, res) => {
   res.json({ ok: true, received_at: new Date().toISOString() });
 });
 
+// Workspace memory files directory
+const workspaceDir = '/Users/cliosworld/.openclaw/workspace';
+
 // Real memory search
 app.get('/api/memory/search', (req, res) => {
   const { query } = req.query;
@@ -521,11 +524,121 @@ app.get('/api/memory/search', (req, res) => {
         }
       }
     }
+
+    // Also search workspace .md files
+    if (fs.existsSync(workspaceDir)) {
+      const wsFiles = fs.readdirSync(workspaceDir).filter(f => f.endsWith('.md'));
+      for (const file of wsFiles) {
+        try {
+          const content = fs.readFileSync(join(workspaceDir, file), 'utf8');
+          if (content.toLowerCase().includes(query.toLowerCase())) {
+            const lines = content.split('\n');
+            const matchingLines = lines
+              .map((line, i) => ({ line, lineNum: i + 1 }))
+              .filter(({ line }) => line.toLowerCase().includes(query.toLowerCase()))
+              .map(({ line, lineNum }) => ({ lineNum, text: line.trim() }));
+            const stat = fs.statSync(join(workspaceDir, file));
+            results.push({
+              date: stat.mtime.toISOString().split('T')[0],
+              source: 'workspace',
+              filename: file,
+              matches: matchingLines
+            });
+          }
+        } catch (_) {}
+      }
+    }
   } catch (err) {
     console.error('Memory search error:', err);
   }
   
   res.json({ results: results.slice(0, 50) });
+});
+
+// Workspace memory files
+app.get('/api/memory/workspace', (req, res) => {
+  try {
+    if (!fs.existsSync(workspaceDir)) return res.json([]);
+    const files = fs.readdirSync(workspaceDir)
+      .filter(f => f.endsWith('.md') && !f.includes('/'))
+      .map(f => {
+        const filePath = join(workspaceDir, f);
+        const stat = fs.statSync(filePath);
+        return { name: f, path: filePath, size: stat.size, modified: stat.mtime.toISOString() };
+      });
+    res.json(files);
+  } catch (err) {
+    res.json([]);
+  }
+});
+
+app.get('/api/memory/workspace/:filename', (req, res) => {
+  const { filename } = req.params;
+  if (!/^[A-Za-z0-9_.-]+\.md$/.test(filename)) {
+    return res.status(400).json({ error: 'Invalid filename' });
+  }
+  const filePath = join(workspaceDir, filename);
+  try {
+    if (!fs.existsSync(filePath)) return res.status(404).json({ error: 'Not found' });
+    const content = fs.readFileSync(filePath, 'utf8');
+    const stat = fs.statSync(filePath);
+    res.json({ name: filename, content, modified: stat.mtime.toISOString() });
+  } catch (err) {
+    res.status(500).json({ error: 'Read failed' });
+  }
+});
+
+app.put('/api/memory/workspace/:filename', (req, res) => {
+  const { filename } = req.params;
+  if (!/^[A-Za-z0-9_.-]+\.md$/.test(filename)) {
+    return res.status(400).json({ error: 'Invalid filename' });
+  }
+  const { content } = req.body;
+  if (typeof content !== 'string') return res.status(400).json({ error: 'content required' });
+  const filePath = join(workspaceDir, filename);
+  try {
+    fs.mkdirSync(workspaceDir, { recursive: true });
+    fs.writeFileSync(filePath, content, 'utf8');
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ error: 'Write failed' });
+  }
+});
+
+// Team activity
+app.get('/api/team/activity', (req, res) => {
+  if (!db.claudeSessions) db.claudeSessions = [];
+  if (!db.claudeTasks) db.claudeTasks = [];
+
+  // Clio: sessions from openclaw source or non-mission-control projects
+  const clioSessions = db.claudeSessions
+    .filter(s => s.source === 'openclaw' || s.project === 'clio' || s.working_directory?.includes('clio'))
+    .sort((a, b) => new Date(b.timestamp || b.created_at) - new Date(a.timestamp || a.created_at))
+    .slice(0, 5);
+
+  const clioLastActive = clioSessions[0]?.timestamp || clioSessions[0]?.created_at || null;
+
+  // Dev: all claude-code sessions
+  const devSessions = db.claudeSessions
+    .filter(s => s.source === 'claude-code')
+    .sort((a, b) => new Date(b.timestamp || b.created_at) - new Date(a.timestamp || a.created_at))
+    .slice(0, 5);
+
+  const devLastActive = devSessions[0]?.timestamp || devSessions[0]?.created_at || null;
+
+  const devInProgressTasks = [
+    ...db.claudeTasks.filter(t => t.status === 'in-progress' || t.status === 'pending'),
+    ...db.tasks.filter(t => t.status === 'in-progress').map(t => {
+      const project = db.projects.find(p => p.id === t.project_id);
+      return { ...t, subject: t.title, project_name: project?.name };
+    })
+  ].slice(0, 10);
+
+  res.json({
+    clio: { recentSessions: clioSessions, lastActive: clioLastActive },
+    dev: { recentSessions: devSessions, inProgressTasks: devInProgressTasks, lastActive: devLastActive },
+    benji: { lastActive: null }
+  });
 });
 
 // Fallback to index.html for SPA
