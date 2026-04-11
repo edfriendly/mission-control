@@ -2,6 +2,7 @@ import express from 'express';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
 import fs from 'fs';
+import { execSync } from 'child_process';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -152,18 +153,50 @@ app.get('/api/team', (req, res) => {
 app.get('/api/usage', (req, res) => {
   const thirtyDaysAgo = new Date();
   thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
-  
-  const recentLogs = db.usageLogs.filter(log => new Date(log.timestamp) >= thirtyDaysAgo);
-  const logs = recentLogs.slice(0, 100).sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
-  
+
+  // Merge explicit usage logs + claude sessions
+  const sessionLogs = (db.claudeSessions || []).map(s => ({
+    id: `session-${s.id}`,
+    timestamp: s.timestamp || s.created_at,
+    model: 'claude-code',
+    tokens_input: s.total_input_tokens || 0,
+    tokens_output: s.total_output_tokens || 0,
+    cost_usd: s.cost_usd || 0,
+    task_description: s.summary || s.project || ''
+  }));
+
+  const allLogs = [...db.usageLogs, ...sessionLogs];
+  const recentLogs = allLogs.filter(log => new Date(log.timestamp) >= thirtyDaysAgo);
+  const logs = recentLogs.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp)).slice(0, 100);
+
   const summary = {
     total_input_tokens: recentLogs.reduce((sum, log) => sum + (log.tokens_input || 0), 0),
     total_output_tokens: recentLogs.reduce((sum, log) => sum + (log.tokens_output || 0), 0),
     total_cost: recentLogs.reduce((sum, log) => sum + (log.cost_usd || 0), 0),
     total_calls: recentLogs.length
   };
-  
+
   res.json({ logs, summary });
+});
+
+// Ingest per-session token/cost data (called by Stop hook)
+app.post('/api/usage/log', (req, res) => {
+  const { model, tokens_input, tokens_output, cost_usd, task_description, session_id } = req.body;
+  const entry = {
+    id: Date.now(),
+    timestamp: new Date().toISOString(),
+    model: model || 'unknown',
+    tokens_input: parseInt(tokens_input) || 0,
+    tokens_output: parseInt(tokens_output) || 0,
+    cost_usd: parseFloat(cost_usd) || 0,
+    task_description: task_description || '',
+    session_id: session_id || null
+  };
+  db.usageLogs.push(entry);
+  // Keep last 1000 entries
+  if (db.usageLogs.length > 1000) db.usageLogs = db.usageLogs.slice(-1000);
+  saveDb();
+  res.json({ id: entry.id });
 });
 
 app.get('/api/memory/daily', (req, res) => {
@@ -190,7 +223,34 @@ app.get('/api/memory/daily', (req, res) => {
 });
 
 app.get('/api/cron', (req, res) => {
-  res.json(db.cronJobs.sort((a, b) => new Date(b.created_at) - new Date(a.created_at)));
+  const jobs = [...db.cronJobs];
+
+  // Read real system crontab
+  try {
+    const raw = execSync('crontab -l 2>/dev/null', { encoding: 'utf8' });
+    const lines = raw.split('\n').filter(l => l.trim() && !l.startsWith('#'));
+    lines.forEach((line, i) => {
+      const parts = line.trim().split(/\s+/);
+      if (parts.length < 6) return;
+      const schedule = parts.slice(0, 5).join(' ');
+      const command = parts.slice(5).join(' ');
+      const mainCmd = command.split(/\s+(?:>>|>|2>|\|)/)[0].trim();
+      const name = mainCmd.split('/').pop().replace(/\.sh$/, '').replace(/[-_]/g, ' ');
+      jobs.push({
+        id: `crontab-${i}`,
+        name,
+        schedule,
+        command,
+        enabled: true,
+        last_run: null,
+        next_run: null,
+        source: 'crontab',
+        created_at: new Date().toISOString()
+      });
+    });
+  } catch (_) {}
+
+  res.json(jobs.sort((a, b) => new Date(b.created_at) - new Date(a.created_at)));
 });
 
 app.get('/api/stats', (req, res) => {
